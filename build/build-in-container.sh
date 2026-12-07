@@ -20,8 +20,10 @@ fi
 # run never leaves an older image looking current. build.sh does the same before the
 # container is built. Everything is built in a staging folder inside the container and
 # renamed into out/ once complete.
-rm -f "$out/$img" "$out/u-boot-$device-recovery.img" "$out/SHA256SUMS" "$out/BUILDINFO" \
+rm -f "$out/SHA256SUMS" "$out/$img" "$out/u-boot-$device-recovery.img" "$out/BUILDINFO" \
 	"$out/u-boot-nodtb.bin.gz" "$out/linux-$device.config"
+# And any temporary file an earlier build left while publishing (see the end).
+rm -f "$out"/.*.??????
 
 . "$devdir/device.env"
 
@@ -615,11 +617,13 @@ done
 # Publish each file through a temporary file only this build can have created
 # (mktemp opens it exclusively, so a link planted in out/ is never followed), then
 # rename it over the final name, which replaces a link there rather than its target.
-# Every file is copied first and renamed only once all copies are whole, so a copy
-# that fails (a full disk) leaves no new file under its final name. out/ only ever
-# holds whole files under their final names. The boot image is renamed last.
-files="BUILDINFO $dtb_name linux-$device.config SHA256SUMS $recovery_img $img"
+# Every file is copied first and renamed only once all copies are whole; a failed
+# copy removes the temporary files. SHA256SUMS is renamed last: out/ holds a
+# SHA256SUMS only beside every file it names, so a set whose publishing stopped
+# part way fails `sha256sum -c` rather than passing with a file missing.
+files="BUILDINFO $dtb_name linux-$device.config $recovery_img $img SHA256SUMS"
 : > "$work/publish.list"
+trap 'while read -r t _; do rm -f "$t"; done < "$work/publish.list"' EXIT
 # shellcheck disable=SC2086 # names without spaces; recovery_img may be empty
 for f in $files; do
 	tmp=$(mktemp "$out/.$f.XXXXXX")
@@ -631,6 +635,7 @@ while read -r tmp f; do
 	# -T: rename onto the name itself, even if a link to a folder sits there.
 	mv -fT "$tmp" "$out/$f"
 done < "$work/publish.list"
+trap - EXIT
 cat SHA256SUMS BUILDINFO
 cd /
 rm -rf "$work"
