@@ -7,6 +7,20 @@ set -eu
 device=$1
 devdir=/src/devices/$device
 [ -f "$devdir/device.env" ] || { echo "no such device: $device" >&2; exit 1; }
+
+out=/out/$device
+img=u-boot-$device.img
+mkdir -p "$out"
+if [ -L "$out" ]; then
+	echo "$out is a symlink" >&2
+	exit 1
+fi
+# Remove this build's own image and records before anything else can fail, so a failed
+# run never leaves an older image looking current. build.sh does the same before the
+# container is built. Everything is built in a staging folder inside the container and
+# renamed into out/ once complete.
+rm -f "$out/$img" "$out/SHA256SUMS" "$out/BUILDINFO" "$out/u-boot-nodtb.bin.gz"
+
 . "$devdir/device.env"
 
 # Header v2 carries the device tree in its own section. v0 and v1 need it appended to
@@ -16,18 +30,8 @@ if [ "$BOOTIMG_HEADER_VERSION" != 2 ]; then
 	exit 1
 fi
 
-out=/out/$device
-img=u-boot-$device.img
 dtb_name=$(basename "$DTS").dtb
-mkdir -p "$out"
-if [ -L "$out" ]; then
-	echo "$out is a symlink" >&2
-	exit 1
-fi
-# Remove only this build's own outputs, and first, so a failed run never leaves an
-# older image looking current. Everything is built in a staging folder inside the
-# container and renamed into out/ once complete.
-rm -f "$out/$img" "$out/$dtb_name" "$out/SHA256SUMS" "$out/BUILDINFO" "$out/u-boot-nodtb.bin.gz"
+rm -f "$out/$dtb_name"
 jobs=$(nproc)
 # Always the cross compiler, on arm64 hosts too: one compiler for every host, so the
 # same commit gives the same bytes, and U-Boot embeds the compiler's version string.

@@ -25,6 +25,8 @@ for d in cache out; do
 	mkdir -p "$d"
 done
 
+# A failed container build must not leave an older image looking current either.
+rm -f "out/$1/u-boot-$1.img" "out/$1/SHA256SUMS" "out/$1/BUILDINFO"
 "$engine" build -q -t osier-build -f build/Containerfile build >/dev/null
 # Run as the calling user, so files in cache/ and out/ stay theirs.
 "$engine" run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
