@@ -503,7 +503,15 @@ if [ -n "${RECOVERY_DTBO_IDS:-}" ]; then
 			diff "$expect.dts" "$merged.dts" >&2 || true
 			exit 1
 		fi
-		echo "recovery overlay $n: ABL's libufdt applies it, adding only its ids and marker"
+		# ABL places the merged tree in the 2 MiB and one page below the ramdisk, and
+		# refuses a larger one (ApplyOverlay, BootLinux.c).
+		merged_size=$(python3 -I -c 'import struct, sys
+print(struct.unpack(">I", open(sys.argv[1], "rb").read()[4:8])[0])' "$merged")
+		if [ "$merged_size" -gt $((2 * 1024 * 1024 + BOOTIMG_PAGESIZE)) ]; then
+			echo "$n: the merged tree is $merged_size bytes, over ABL's 2 MiB and a page" >&2
+			exit 1
+		fi
+		echo "recovery overlay $n: ABL's libufdt applies it, adding only its ids and marker ($merged_size bytes)"
 	done
 	python3 -I /src/build/mkdtboimg.py "$work/recovery-dtbo.img" "$work"/recovery-dtbo/*.dtbo
 	recovery_img=u-boot-$device-recovery.img
