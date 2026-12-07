@@ -79,23 +79,31 @@ static void mount_all(void)
 	}
 }
 
-/* Write one value to a configfs or sysfs file. */
-static int put(const char *path, const char *value)
+/* Write one value to a configfs or sysfs file, saying why if it fails and
+ * report is set. */
+static int put_report(const char *path, const char *value, int report)
 {
 	int fd = open(path, O_WRONLY | O_CLOEXEC);
 	ssize_t n;
 
 	if (fd < 0) {
-		say("open %s: %s", path, strerror(errno));
+		if (report)
+			say("open %s: %s", path, strerror(errno));
 		return -1;
 	}
 	n = write(fd, value, strlen(value));
 	close(fd);
 	if (n < 0) {
-		say("write %s: %s", path, strerror(errno));
+		if (report)
+			say("write %s: %s", path, strerror(errno));
 		return -1;
 	}
 	return 0;
+}
+
+static int put(const char *path, const char *value)
+{
+	return put_report(path, value, 1);
 }
 
 /* The first USB device controller, if its driver has probed yet. */
@@ -144,13 +152,19 @@ static int usb_gadget(void)
 	return 0;
 }
 
-/* Returns 0 once the gadget is on a USB device controller. */
+/* Returns 0 once the gadget is on a USB device controller. Retried once a
+ * second, so a failing write is reported the first time only. */
 static int bind_gadget(void)
 {
+	static int failed;
 	char udc[256];
 
-	if (find_udc(udc, sizeof(udc)) || put(GADGET "/UDC", udc))
+	if (find_udc(udc, sizeof(udc)))
 		return -1;
+	if (put_report(GADGET "/UDC", udc, !failed)) {
+		failed = 1;
+		return -1;
+	}
 	say("USB serial shell on %s", udc);
 	return 0;
 }
