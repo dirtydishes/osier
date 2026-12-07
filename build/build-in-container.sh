@@ -276,7 +276,9 @@ $bbmake -j"$jobs" busybox busybox.links >/dev/null
 
 # 5. /init and the initramfs. The list names every entry with its owner and mode,
 # and gen_init_cpio stamps each with time 0, so the archive is the same each build.
-"${cross}gcc" -static -Os -Wall -Wextra -Werror -o "$work/init" /src/build/initramfs/init.c
+# Compiled to an object first, so the check reads the code that gets linked.
+"${cross}gcc" -Os -Wall -Wextra -Werror -c -o "$work/init.o" /src/build/initramfs/init.c
+"${cross}gcc" -static -o "$work/init" "$work/init.o"
 "${cross}strip" "$work/init"
 list=$work/initramfs.list
 {
@@ -290,8 +292,8 @@ list=$work/initramfs.list
 	sed 's|.*/||' "$busybox/busybox.links" | LC_ALL=C sort -u |
 		sed 's|^\(.*\)$|slink /bin/\1 busybox 777 0 0|'
 } > "$list"
-/src/build/initramfs/check.sh "$list" /src/build/initramfs/init.c \
-	"$work/init" "$busybox/busybox"
+CROSS_COMPILE=$cross /src/build/initramfs/check.sh "$list" /src/build/initramfs/init.c \
+	"$work/init.o" "$work/init" "$busybox/busybox"
 "$kbuild/usr/gen_init_cpio" -t 0 "$list" > "$work/initramfs.cpio"
 gzip -n -9 -c "$work/initramfs.cpio" > "$work/initramfs.cpio.gz"
 
