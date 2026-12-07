@@ -9,10 +9,21 @@ devdir=/src/devices/$device
 [ -f "$devdir/device.env" ] || { echo "no such device: $device" >&2; exit 1; }
 . "$devdir/device.env"
 
+# Header v2 carries the device tree in its own section. v0 and v1 need it appended to
+# the kernel, which this script does not do yet, so refuse rather than drop it.
+if [ "$BOOTIMG_HEADER_VERSION" != 2 ]; then
+	echo "$device: boot image header v$BOOTIMG_HEADER_VERSION is not supported yet (only v2)" >&2
+	exit 1
+fi
+
 out=/out/$device
 img=u-boot-$device.img
 dtb_name=$(basename "$DTS").dtb
 mkdir -p "$out"
+if [ -L "$out" ]; then
+	echo "$out is a symlink" >&2
+	exit 1
+fi
 # Remove only this build's own outputs, and first, so a failed run never leaves an
 # older image looking current. Everything is built in a staging folder inside the
 # container and renamed into out/ once complete.

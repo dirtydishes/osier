@@ -3,13 +3,30 @@
 # Usage: ./build.sh <device>        e.g. ./build.sh oneplus-kebab
 # Output: out/<device>/u-boot-<device>.img, its device tree, SHA256SUMS and BUILDINFO.
 set -eu
-
-[ $# -eq 1 ] || { echo "usage: $0 <device>" >&2; ls devices >&2; exit 2; }
 cd "$(dirname "$0")"
+
+usage() {
+	echo "usage: $0 <device>" >&2
+	echo "devices: $(ls devices | tr '\n' ' ')" >&2
+	exit 2
+}
+[ $# -eq 1 ] || usage
+case $1 in '' | *[!a-z0-9-]*) usage ;; esac
+[ -f "devices/$1/device.env" ] || usage
 engine=${CONTAINER_ENGINE:-docker}
 
-mkdir -p cache out
+# The container may write only cache/ and out/. A symlink there would let it write
+# wherever the link points, so both must be real directories.
+for d in cache out; do
+	if [ -L "$d" ]; then
+		echo "$d is a symlink; make it a real directory" >&2
+		exit 1
+	fi
+	mkdir -p "$d"
+done
+
 "$engine" build -q -t osier-build -f build/Containerfile build >/dev/null
-"$engine" run --rm \
+# Run as the calling user, so files in cache/ and out/ stay theirs.
+"$engine" run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
 	-v "$PWD:/src:ro" -v "$PWD/cache:/cache" -v "$PWD/out:/out" \
 	osier-build /src/build/build-in-container.sh "$1"
