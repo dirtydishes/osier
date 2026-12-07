@@ -23,8 +23,6 @@ fi
 rm -f "$out/SHA256SUMS"
 rm -f "$out/$img" "$out/u-boot-$device-recovery.img" "$out/BUILDINFO" \
 	"$out/u-boot-nodtb.bin.gz" "$out/linux-$device.config"
-# And any temporary file an earlier build left while publishing (see the end).
-rm -f "$out"/.*.??????
 
 . "$devdir/device.env"
 
@@ -619,7 +617,8 @@ done
 # (mktemp opens it exclusively, so a link planted in out/ is never followed), then
 # rename it over the final name, which replaces a link there rather than its target.
 # Every file is copied first and renamed only once all copies are whole; a failed
-# copy removes the temporary files. SHA256SUMS is renamed last: out/ holds a
+# copy removes this build's temporary files (only those: another build of the same
+# device may be publishing beside it). SHA256SUMS is renamed last: out/ holds a
 # SHA256SUMS only beside every file it names, so a set whose publishing stopped
 # part way fails `sha256sum -c` rather than passing with a file missing.
 files="BUILDINFO $dtb_name linux-$device.config $recovery_img $img SHA256SUMS"
