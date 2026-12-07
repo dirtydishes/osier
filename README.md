@@ -91,10 +91,10 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    slot, so the slot is not ruled out. Whether the stock `dtbo` caused the reset is
    untested. In the menu, Power selects, and the volume keys do nothing: a run on 2026-12-07 found
    U-Boot reads both as held down all the time. Their pins, PM8150 GPIO 6 and 7, read low whether
-   pressed or not, also with U-Boot's fuller PMIC GPIO driver pulling them up and their interrupts
-   set up as Linux sets them. The cause is not found. Boot images from memory after `adb reboot
-   bootloader`: in that run, `fastboot boot` failed twice when fastboot had been entered from
-   power-off with the keys, and the phone came up in LineageOS from the other slot.
+   pressed or not, also with U-Boot's fuller PMIC GPIO driver pulling them up and their interrupt
+   type and polarity set as Linux sets them. The cause is not found. Boot images from memory after
+   `adb reboot bootloader`: in that run, `fastboot boot` failed twice when fastboot had been entered
+   from power-off with the keys, and the phone came up in LineageOS from the other slot.
 2. **The menu boots Linux and LineageOS on the 8T.** First public release.
    The plan puts osier in the active slot's `recovery` partition, so a normal power-on still starts
    Android and restarting into recovery opens the menu. U-Boot has run only with the `dtbo` partition
