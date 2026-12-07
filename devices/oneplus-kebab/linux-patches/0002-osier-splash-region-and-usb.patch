@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: osier <build@osier.invalid>
+Date: Mon, 7 Dec 2026 16:18:37 +0000
+Subject: [PATCH] arm64: dts: qcom: oneplus-kebab: splash region and USB for
+ U-Boot (osier)
+
+Local osier patch on top of the "Add OnePlus 8T" v6 series; not sent upstream.
+
+Name the framebuffer reserved-memory region as the downstream kona.dtsi does
+(label cont_splash_memory, node cont_splash_region@9c000000). U-Boot's phone
+guide (doc/board/qualcomm/phones.rst, v2026.10) says newer devices need the DTB
+built with labels and that region labelled the downstream way for display logs;
+the build passes dtc -@ for the labels.
+
+Enable usb_1 in USB 2.0 device mode with its high-speed PHY, as
+sm8250-xiaomi-elish-common.dtsi does, so U-Boot's serial console gadget and
+fastboot work over the cable. U-Boot skips disabled controllers.
+---
+ .../boot/dts/qcom/sm8250-oneplus-common.dtsi  |  2 +-
+ .../boot/dts/qcom/sm8250-oneplus-kebab.dts    | 25 +++++++++++++++++++
+ 2 files changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi b/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi
+index 5b81b7c..afbaf7c 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi
+@@ -164,7 +164,7 @@
+ 			no-map;
+ 		};
+ 
+-		framebuffer_mem: memory@9c000000 {
++		cont_splash_memory: framebuffer_mem: cont_splash_region@9c000000 {
+ 			reg = <0 0x9c000000 0 0x2300000>;
+ 			no-map;
+ 		};
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-oneplus-kebab.dts b/arch/arm64/boot/dts/qcom/sm8250-oneplus-kebab.dts
+index 72ee7b5..05c81f4 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-oneplus-kebab.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-kebab.dts
+@@ -123,3 +123,28 @@
+ 		};
+ 	};
+ };
++
++/*
++ * osier: USB 2.0 device mode, so U-Boot can offer its serial console and fastboot
++ * over the cable. Same shape as sm8250-xiaomi-elish-common.dtsi.
++ */
++&usb_1 {
++	/* USB 2.0 only */
++	qcom,select-utmi-as-pipe-clk;
++	status = "okay";
++};
++
++&usb_1_dwc3 {
++	dr_mode = "peripheral";
++	maximum-speed = "high-speed";
++	/* Remove USB3 phy */
++	phys = <&usb_1_hsphy>;
++	phy-names = "usb2-phy";
++};
++
++&usb_1_hsphy {
++	vdda-pll-supply = <&vreg_l5a_0p88>;
++	vdda18-supply = <&vreg_l12a_1p8>;
++	vdda33-supply = <&vreg_l2a_3p1>;
++	status = "okay";
++};
+-- 
+2.47.3
+
