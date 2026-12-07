@@ -48,6 +48,15 @@ static struct shell {
 
 #define N(a) (sizeof(a) / sizeof((a)[0]))
 
+/* Seconds since boot: setting the date from a shell doesn't move it. */
+static time_t now(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec;
+}
+
 static void say(const char *fmt, ...)
 {
 	va_list ap;
@@ -182,7 +191,7 @@ static void run_shell(struct shell *s)
 {
 	s->on = 1;
 	s->pid = start_shell(s);
-	s->started = time(NULL);
+	s->started = now();
 }
 
 static void finish(int how)
@@ -223,14 +232,14 @@ int main(void)
 	/* The USB controller's driver may probe late, or never: look for it once
 	 * a second for 30 s, between signals, so poweroff never waits on it. */
 	int usb_waiting = !usb_gadget();
-	time_t usb_deadline = time(NULL) + 30;
+	time_t usb_deadline = now() + 30;
 
 	for (;;) {
 		if (usb_waiting) {
 			if (!bind_gadget()) {
 				usb_waiting = 0;
 				run_shell(&shells[1]);
-			} else if (time(NULL) >= usb_deadline) {
+			} else if (now() >= usb_deadline) {
 				usb_waiting = 0;
 				say("no USB device controller after 30 s; USB shell off");
 			}
@@ -257,7 +266,7 @@ int main(void)
 					continue;
 				/* A shell that dies at once (its terminal gone) waits
 				 * a moment before the next try. */
-				if (time(NULL) - shells[i].started < 2)
+				if (now() - shells[i].started < 2)
 					sleep(2);
 				run_shell(&shells[i]);
 			}
