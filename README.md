@@ -59,15 +59,19 @@ busybox's release tarball (checked against its SHA-256), and writes `out/oneplus
 
 - `u-boot-oneplus-kebab.img`: U-Boot as an Android boot image, for `fastboot boot`, with the
   Linux shell in its ramdisk section.
-- `sm8250-oneplus-kebab.dtb`: the device tree inside it.
+- `u-boot-oneplus-kebab-recovery.img`: the same image with a `recovery_dtbo`, for the
+  `recovery` partition. Not yet tested on a phone; see milestone 2.
+- `sm8250-oneplus-kebab.dtb`: the device tree inside them.
 - `linux-oneplus-kebab.config`: the Linux kernel's configuration.
 - `SHA256SUMS` and `BUILDINFO`: checksums, and the sources, patches and toolchain used.
 
 The same commit gives the same bytes on arm64 and amd64 hosts. Files appear in `out/` only when a
 build completes. Each device lives in `devices/<name>/`: a `device.env` with its pinned versions and
 boot image layout, and `linux-patches/` for device-tree patches not yet in Linux, applied in name
-order with `git am`. U-Boot patches not yet in U-Boot sit in `build/u-boot/patches/` and apply to
-every device's build, in name order with `git apply`. `BUILDINFO` lists every patch with its SHA-256.
+order with `git am`. A device with a `recovery-dtbo/` folder also gets a recovery image, whose
+`recovery_dtbo` holds the overlays there in name order. U-Boot patches not yet in U-Boot sit in
+`build/u-boot/patches/` and apply to every device's build, in name order with `git apply`.
+`BUILDINFO` lists every patch and overlay source with its SHA-256.
 
 ### The Linux shell
 
@@ -148,11 +152,13 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    image repacked with a `recovery_dtbo` of one overlay (the device tree's `qcom,msm-id` and
    `qcom,board-id`, no fragments), flashed to `recovery_a`. ABL went straight back to fastboot,
    both through `fastboot reboot-recovery` and through the bootloader's Recovery item; with
-   LineageOS's recovery back in place, `fastboot reboot-recovery` started it. Untested causes: ABL accepts no overlay in that
-   table (LineageOS's carry no `qcom,msm-id` and have fragments), ABL wants a ramdisk in a recovery
-   image, or it ignores `recovery_dtbo`. Until one works, osier builds no recovery image. Since
-   the Linux shell, osier's image has a ramdisk section (the FIT), which bears on the second
-   cause; not yet tried in `recovery`.
+   LineageOS's recovery back in place, `fastboot reboot-recovery` started it. Qualcomm's ABL source
+   for this chip explains it: ABL applies overlays with Android's libufdt, which refuses an
+   overlay without a `/__fixups__` node, and a refused overlay sends ABL back to fastboot. A
+   fragment-less overlay has none. The build now makes `u-boot-oneplus-kebab-recovery.img`, whose
+   four overlays copy the matching properties of LineageOS's (`qcom,board-id`, `oplus,dtsi_no`,
+   `oplus,pcb_range`) and each change one property under `&soc`. That libufdt code applies them
+   to osier's device tree. Not yet tried on the phone.
    **Linux: the menu's "Linux shell" booted on a KB2005 on 2026-12-07**, from memory with the other
    slot active and its `dtbo` erased, as in milestone 1. Mainline Linux v7.3 came up with a busybox
    shell on the screen (simpledrm and fbcon) and over USB (`/dev/cu.usbmodemosier1` on a Mac), with
