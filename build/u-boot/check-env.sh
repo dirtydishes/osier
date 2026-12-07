@@ -47,6 +47,9 @@ NF == 0 { next }
 		fail(name " is set twice")
 	env[name] = value
 	if (name ~ /^bootmenu_[0-9]+$/) {
+		# U-Boot stops listing at an entry with no "title=command".
+		if (value !~ /^[^=]+=./)
+			fail(name " is not of the form title=command: " value)
 		n = substr(name, 10) + 0
 		if ("bootmenu_" n != name)
 			fail("menu entry with a leading zero: " name)
