@@ -595,15 +595,22 @@ done
 # Publish each file through a temporary file only this build can have created
 # (mktemp opens it exclusively, so a link planted in out/ is never followed), then
 # rename it over the final name, which replaces a link there rather than its target.
-# out/ only ever holds whole files under their final names. The boot image goes last.
-# shellcheck disable=SC2086 # recovery_img is empty or one name without spaces
-for f in BUILDINFO "$dtb_name" "linux-$device.config" SHA256SUMS $recovery_img "$img"; do
+# Every file is copied first and renamed only once all copies are whole, so a copy
+# that fails (a full disk) leaves no new file under its final name. out/ only ever
+# holds whole files under their final names. The boot image is renamed last.
+files="BUILDINFO $dtb_name linux-$device.config SHA256SUMS $recovery_img $img"
+: > "$work/publish.list"
+# shellcheck disable=SC2086 # names without spaces; recovery_img may be empty
+for f in $files; do
 	tmp=$(mktemp "$out/.$f.XXXXXX")
+	echo "$tmp $f" >> "$work/publish.list"
 	cat "$f" > "$tmp"
 	chmod 644 "$tmp"
+done
+while read -r tmp f; do
 	# -T: rename onto the name itself, even if a link to a folder sits there.
 	mv -fT "$tmp" "$out/$f"
-done
+done < "$work/publish.list"
 cat SHA256SUMS BUILDINFO
 cd /
 rm -rf "$work"
