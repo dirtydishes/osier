@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: osier <build@osier.invalid>
+Date: Mon, 7 Dec 2026 13:13:07 -0500
+Subject: [PATCH] gpio: qcom: drive PM8150 GPIOs with the SPMI GPIO driver
+
+The generic qcom_pmic_gpio driver writes "no pull" to a pin's
+DIG_PULL_CTL register whenever it sets the pin's direction, and its
+pinctrl side understands only output-high and output-low, so a
+"bias-pull-up" in the device tree never reaches the hardware.
+
+Volume keys on SM8150 and SM8250 phones are active-low gpio-keys on
+PM8150 GPIOs that need the PMIC's internal pull-up. Once gpio-keys
+requests them as inputs, nothing holds the line high and the keys never
+change state. On a OnePlus 8T (kebab), Volume Up and Volume Down did
+nothing in the boot menu while the PON power key worked.
+
+qcom_spmi_gpio, ported from Linux's pinctrl-spmi-gpio, reads each pad's
+state at probe, keeps the pull the earlier bootloader set, applies
+bias-pull-up and power-source from pinctrl, and reads the real-time
+status register Linux reads. PM8998 and PM8550 already use it. Move
+qcom,pm8150-gpio there.
+
+Not yet sent upstream; carried by osier against U-Boot v2026.10.
+---
+ drivers/gpio/qcom_pmic_gpio.c | 1 -
+ drivers/gpio/qcom_spmi_gpio.c | 1 +
+ 2 files changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/gpio/qcom_pmic_gpio.c b/drivers/gpio/qcom_pmic_gpio.c
+index ad4a70dd..4c94d333 100644
+--- a/drivers/gpio/qcom_pmic_gpio.c
++++ b/drivers/gpio/qcom_pmic_gpio.c
+@@ -346,7 +346,6 @@ static const struct udevice_id qcom_gpio_ids[] = {
+ 	{ .compatible = "qcom,pm8994-gpio" },	/* 22 GPIO's */
+ 	{ .compatible = "qcom,pms405-gpio" },
+ 	{ .compatible = "qcom,pm6125-gpio" },
+-	{ .compatible = "qcom,pm8150-gpio" },
+ 	{ }
+ };
+ 
+diff --git a/drivers/gpio/qcom_spmi_gpio.c b/drivers/gpio/qcom_spmi_gpio.c
+index 3efee206..e218720f 100644
+--- a/drivers/gpio/qcom_spmi_gpio.c
++++ b/drivers/gpio/qcom_spmi_gpio.c
+@@ -748,6 +748,7 @@ static const struct udevice_id qcom_spmi_pmic_gpio_ids[] = {
+ 	{ .compatible = "qcom,pm660l-gpio" },
+ 	{ .compatible = "qcom,pm7325-gpio" },
+ 	{ .compatible = "qcom,pm7550-gpio" },
++	{ .compatible = "qcom,pm8150-gpio" },
+ 	{ .compatible = "qcom,pm8550-gpio" },
+ 	{ .compatible = "qcom,pm8550b-gpio" },
+ 	{ .compatible = "qcom,pm8550ve-gpio" },
