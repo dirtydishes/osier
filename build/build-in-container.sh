@@ -423,7 +423,8 @@ if ls "$devdir"/recovery-dtbo/*.dts >/dev/null 2>&1; then
 	if [ ! -d "$abl_git" ]; then
 		tmp=$(mktemp -d "$abl_git.tmp.XXXXXX")
 		git clone -q --bare --depth 1 --filter=blob:none --branch "$ABL_REF" "$ABL_URL" "$tmp"
-		git -C "$tmp" archive -o "$work/abl-ufdt.tar" "$ABL_REF" EmbeddedPkg/Library/LibUfdt
+		# Read only to fetch LibUfdt's files into the clone; extract below unpacks them.
+		git -C "$tmp" archive -o /dev/null "$ABL_REF" EmbeddedPkg/Library/LibUfdt
 		mv -T "$tmp" "$abl_git" 2>/dev/null || rm -rf "$tmp"
 	fi
 	check_commit "$abl_git" "$ABL_REF" "$ABL_COMMIT"
