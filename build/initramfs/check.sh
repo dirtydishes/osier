@@ -28,15 +28,20 @@ halt head hexdump id kill less ls lsusb more nproc od pidof poweroff printf ps p
 readlink reboot reset sed seq sh sleep sort stat tail test top tr true uname uniq
 uptime watch wc which'
 
-# 1. Every entry of the cpio list is one this check expects.
-seen_init=no
+# 1. Every entry of the cpio list is one this check expects, in its exact form:
+# gen_init_cpio reads extra words on a file line as hard links to it.
+# words <args>: how many words, in a function so the script's own arguments stay.
+words() {
+	echo $#
+}
+seen_init=no seen_busybox=no seen_sh=no
 while read -r kind path rest; do
 	case "$kind" in
 	'' | '#'*) continue ;;
 	dir)
-		case "$path" in
-		/bin | /dev | /proc | /sys) ;;
-		*) fail "unexpected directory $path" ;;
+		case "$path $rest" in
+		"/bin 755 0 0" | "/dev 755 0 0" | "/proc 555 0 0" | "/sys 555 0 0") ;;
+		*) fail "unexpected directory entry: $path $rest" ;;
 		esac
 		;;
 	nod)
@@ -44,15 +49,17 @@ while read -r kind path rest; do
 			fail "unexpected device node: $path $rest"
 		;;
 	file)
+		[ "$(words $rest)" = 4 ] && [ "${rest#* }" = "755 0 0" ] ||
+			fail "file entry not of the form 'file PATH SOURCE 755 0 0': $path $rest"
 		case "$path" in
 		/init) seen_init=yes ;;
-		/bin/busybox) ;;
+		/bin/busybox) seen_busybox=yes ;;
 		*) fail "unexpected file $path" ;;
 		esac
 		;;
 	slink)
-		target=${rest%% *}
-		[ "$target" = busybox ] || fail "link $path points to $target, not busybox"
+		[ "$rest" = "busybox 777 0 0" ] ||
+			fail "link not of the form 'slink /bin/APPLET busybox 777 0 0': $path $rest"
 		case "$path" in
 		/bin/*) name=${path#/bin/} ;;
 		*) fail "link outside /bin: $path" ;;
@@ -62,11 +69,14 @@ while read -r kind path rest; do
 			[ "$name" = "$a" ] && ok=yes
 		done
 		[ $ok = yes ] || fail "applet $name is not on the allowed list"
+		[ "$name" = sh ] && seen_sh=yes
 		;;
 	*) fail "unexpected entry type $kind ($path)" ;;
 	esac
 done < "$list"
 [ $seen_init = yes ] || fail "no /init"
+[ $seen_busybox = yes ] || fail "no /bin/busybox"
+[ $seen_sh = yes ] || fail "no /bin/sh, so no console could start a shell"
 
 # 2. /init mounts through one call, from a table of kernel filesystems.
 calls=$(grep -o 'mount(' "$init" | wc -l | tr -d ' ')
