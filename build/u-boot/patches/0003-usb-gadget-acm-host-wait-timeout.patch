@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: osier <build@osier.invalid>
+Date: Mon, 7 Dec 2026 18:00:00 -0500
+Subject: [PATCH] usb: gadget: f_acm: stop waiting for a host after 20 seconds
+
+acm_stdio_start() waits until a USB host configures the ACM function, and
+only Ctrl-C on the current input ends the wait. On a phone whose only
+input is its keys (button-kbd, which sends Enter and the arrows), assigning
+usbacm to the console with no computer on USB never returns: osier's
+"Enable serial console gadget" entry left the phone on a blank screen.
+
+Give up after 20 seconds, print why, and undo the gadget registration and
+dev->priv, so the console assignment fails cleanly and a later start
+begins afresh.
+---
+ drivers/usb/gadget/f_acm.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/drivers/usb/gadget/f_acm.c b/drivers/usb/gadget/f_acm.c
+index b6c11d9..4ab8d64 100644
+--- a/drivers/usb/gadget/f_acm.c
++++ b/drivers/usb/gadget/f_acm.c
+@@ -16,6 +16,7 @@
+ #include <malloc.h>
+ #include <memalign.h>
+ #include <stdio_dev.h>
++#include <time.h>
+ #include <version.h>
+ #include <watchdog.h>
+ 
+@@ -25,6 +26,8 @@
+ #include <linux/usb/cdc.h>
+ 
+ #define REQ_SIZE_MAX	512
++/* How long the console waits for a USB host before it gives up. */
++#define ACM_HOST_WAIT_MS	20000
+ 
+ struct f_acm {
+ 	int ctrl_id;
+@@ -628,6 +631,7 @@ static void acm_stdio_puts(struct stdio_dev *dev, const char *str)
+ static int acm_stdio_start(struct stdio_dev *dev)
+ {
+ 	struct udevice *udc;
++	ulong start;
+ 	int ret;
+ 
+ 	if (dev->priv) { /* function already exist */
+@@ -651,10 +655,25 @@ static int acm_stdio_start(struct stdio_dev *dev)
+ 	else
+ 		return -ENODEV;
+ 
++	start = get_timer(0);
+ 	while (!acm_connected(dev)) {
+ 		if (ctrlc())
+ 			return -ECANCELED;
+ 
++		/*
++		 * Without a host the wait would never end, and a phone's keys
++		 * can't send Ctrl-C. Give up, and undo the registration so a
++		 * later start begins afresh.
++		 */
++		if (get_timer(start) > ACM_HOST_WAIT_MS) {
++			printf("usbacm: no USB host within %d seconds\n",
++			       ACM_HOST_WAIT_MS / 1000);
++			g_dnl_unregister();
++			g_dnl_clear_detach();
++			dev->priv = NULL;
++			return -ETIMEDOUT;
++		}
++
+ 		schedule();
+ 	}
+ 
+-- 
+2.56.1
+
