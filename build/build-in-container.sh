@@ -372,8 +372,8 @@ if [ "$size" -gt "$max_image_size" ]; then
 fi
 echo "boot image: $size bytes (FIT $(wc -c < "$fit/linux-shell.itb"), kernel $(wc -c < "$work/Image.gz"), initramfs $(wc -c < "$work/initramfs.cpio.gz"))"
 
-# 8. Recovery image, for devices with a recovery-dtbo/ folder: the boot image plus a
-# recovery_dtbo, a table of the overlays there in name order. In recovery mode ABL
+# 8. Recovery image, for devices with a recovery-dtbo/ folder: the boot image, Linux
+# shell included, plus a recovery_dtbo, a table of the overlays there in name order. In recovery mode ABL
 # merges one of them into the device tree, and refuses to start the image if it can't.
 products="$img $dtb_name linux-$device.config"
 recovery_img=
@@ -410,7 +410,26 @@ if ls "$devdir"/recovery-dtbo/*.dts >/dev/null 2>&1; then
 		--dtb_offset "$BOOTIMG_DTB_OFFSET" \
 		--os_version "$BOOTIMG_OS_VERSION" --os_patch_level "$BOOTIMG_OS_PATCH_LEVEL" \
 		--kernel "$work/u-boot-nodtb.bin.gz" --dtb "$dtb" \
+		--ramdisk "$fit/linux-shell.itb" \
 		--recovery_dtbo "$work/recovery-dtbo.img" --output "$stage/$recovery_img"
+	size=$(wc -c < "$stage/$recovery_img")
+	if [ "$size" -gt "$max_image_size" ]; then
+		echo "$recovery_img is $size bytes, over the $max_image_size of a recovery partition" >&2
+		exit 1
+	fi
+	# The two images must differ only by the recovery_dtbo: same U-Boot, device tree
+	# and FIT, so the FIT pin in U-Boot's environment holds for both.
+	unpack_bootimg --boot_img "$stage/$img" --out "$work/unpack-boot" >/dev/null
+	unpack_bootimg --boot_img "$stage/$recovery_img" --out "$work/unpack-recovery" >/dev/null
+	for part in kernel ramdisk dtb; do
+		cmp -s "$work/unpack-boot/$part" "$work/unpack-recovery/$part" ||
+			{ echo "$recovery_img: $part differs from $img's" >&2; exit 1; }
+	done
+	cmp -s "$work/unpack-recovery/recovery_dtbo" "$work/recovery-dtbo.img" ||
+		{ echo "$recovery_img: recovery_dtbo isn't the table built" >&2; exit 1; }
+	[ ! -e "$work/unpack-boot/recovery_dtbo" ] || [ ! -s "$work/unpack-boot/recovery_dtbo" ] ||
+		{ echo "$img has a recovery_dtbo" >&2; exit 1; }
+	echo "recovery image: $size bytes"
 	products="$products $recovery_img"
 fi
 
