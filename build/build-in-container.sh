@@ -415,14 +415,15 @@ elif [ -n "${RECOVERY_DTBO_IDS:-}" ]; then
 fi
 if [ -n "${RECOVERY_DTBO_IDS:-}" ]; then
 	mkdir -p "$work/recovery-dtbo"
-	model=$(fdtget "$dtb" / model)
 	for f in "$devdir"/recovery-dtbo/*.dts; do
 		o=$work/recovery-dtbo/$(basename "$f" .dts).dtbo
 		dtc -q -I dts -O dtb -o "$o" "$f"
 		# ABL's libufdt copies root properties the device tree already has, and refuses an
 		# overlay without /__fixups__ or with a fixup the device tree has no symbol for.
-		if [ "$(fdtget "$o" / model)" != "$model" ] ||
-			[ "$(fdtget "$o" / compatible)" != "$compatible" ]; then
+		# Compared as bytes: as text, fdtget prints a list of strings and one string
+		# holding the same words alike.
+		if [ "$(fdtget -t bx "$o" / model)" != "$(fdtget -t bx "$dtb" / model)" ] ||
+			[ "$(fdtget -t bx "$o" / compatible)" != "$(fdtget -t bx "$dtb" / compatible)" ]; then
 			echo "$f: model or compatible differs from the device tree's" >&2
 			exit 1
 		fi
