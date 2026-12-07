@@ -92,10 +92,18 @@ address on; U-Boot saves it as `prevbl_initrd_start_addr`, and the entry runs `b
   configfs, sets up the gadget, and keeps a shell running on the screen and on USB; and busybox
   with reading applets only, plus `poweroff` and `reboot`. It has no `mount`, `dd`, `mknod`, disk
   or module tools.
+- **Pinned boot:** the build writes the FIT's size and SHA-256 into U-Boot's environment, and the
+  entry runs `hash -v` on the ramdisk section before `bootm`, so it starts only the FIT built with
+  that U-Boot. Each step of the entry must succeed before the next runs.
 - **Checks:** `build/initramfs/check.sh` fails the build if the initramfs holds anything but `/init`,
-  busybox, the allowed applets and `/dev/console`; if `/init` mounts any other filesystem type; if
-  a packed program names a disk device; or if the menu passes Linux `root=`, `init=` or `rw`. The
-  build also fails if the boot image outgrows 96 MiB, the size of the 8T's `boot` partition.
+  busybox, the allowed applets and `/dev/console`; if `/init`'s source or object code mounts
+  anything but proc, sysfs, devtmpfs and configfs, or calls a function not on its list; or if a
+  packed program names a disk device. `build/u-boot/check-env.sh` reads the environment U-Boot
+  builds and fails unless the menu opens with no timeout, runs from entry 0 with no gap, and boots
+  Linux only from entry 1 with exactly the command line and FIT pin it holds. The build also fails
+  if the kernel config allows modules, kexec, `/dev/mem`, a UFS or MMC driver or a built-in command
+  line, if the FIT lacks a matching SHA-256 for any part, or if the boot image outgrows 96 MiB, the
+  size of the 8T's `boot` partition.
 
 The image boots straight to U-Boot's menu. On its own it never writes the phone's storage and
 starts nothing found on it: UEFI variables stay in memory, capsule updates are off, fastboot can't
