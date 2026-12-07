@@ -159,6 +159,7 @@ for line in \
 	'CONFIG_EFI_VARIABLE_NO_STORE=y' \
 	'# CONFIG_EFI_VARIABLE_FILE_STORE is not set' \
 	'# CONFIG_EFI_CAPSULE_ON_DISK is not set' \
+	'# CONFIG_EFI_RUNTIME_UPDATE_CAPSULE is not set' \
 	'# CONFIG_FASTBOOT_OEM_RUN is not set' \
 	'# CONFIG_FASTBOOT_CMD_OEM_CONSOLE is not set' \
 	'# CONFIG_FASTBOOT_UUU_SUPPORT is not set' \
@@ -172,6 +173,14 @@ do
 	fi
 done
 make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" -j"$jobs"
+# Capsule support, by whatever selects it, makes board_late_init() probe UFS at every
+# start (arch/arm/mach-snapdragon/capsule_update.c). It has no prompt, so kconfig may
+# leave it out of .config when off: check the setting and the object it builds.
+if grep -q '^CONFIG_EFI_HAVE_CAPSULE_SUPPORT=y$' "$build/.config" ||
+	[ -e "$build/arch/arm/mach-snapdragon/capsule_update.o" ]; then
+	echo "U-Boot has capsule support, which probes UFS at every start" >&2
+	exit 1
+fi
 
 # check_config <.config> <fragment>...: every setting line of each fragment must be
 # in the final .config, so a setting kconfig dropped stops the build.
