@@ -91,13 +91,15 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    stayed in fastboot because no stock `dtbo` entry matches it; the second run also used the other
    slot, so the slot is not ruled out. Whether the stock `dtbo` caused the reset is
    untested. In the menu, the volume keys move the highlight and Power selects, with U-Boot patches
-   0001 and 0002 (`build/u-boot/patches/`; seen on a KB2005 on 2026-12-07). Without them, U-Boot
-   read both volume keys as held down all the time. Their pins, PM8150 GPIO 6 and 7, read low
-   whether pressed or not: U-Boot's generic PMIC GPIO driver turns their pull-up off, and with 0001
-   alone, `qcom_spmi_gpio` left them on supply VIN0, because writing a pin's mode register resets
-   its supply select. Boot images from memory after `adb reboot bootloader`: in that run, `fastboot
-   boot` failed twice when fastboot had been entered from power-off by holding Volume Up, Volume
-   Down and Power, and the phone fell back to LineageOS on its usual slot, `_a`.
+   0001 and 0002 (`build/u-boot/patches/`). Without them, U-Boot read both volume keys as held down
+   all the time, because their pins, PM8150 GPIO 6 and 7, read low whether pressed or not. U-Boot's
+   generic PMIC GPIO driver turns their pull-up off; 0001 moves them to `qcom_spmi_gpio`. And
+   U-Boot's SPMI driver wrote two bytes for each one-byte write, so each write also put 0x00 in the
+   next register: writing a pin's mode register (0x40) cleared its power source (0x41) to VIN0, and
+   the pulled-up pins read low from there. 0002 sends one byte. Boot images from memory after `adb
+   reboot bootloader`: in the 2026-12-07 runs, `fastboot boot` failed twice when fastboot had been
+   entered from power-off by holding Volume Up, Volume Down and Power, and the phone fell back to
+   LineageOS on its usual slot, `_a`.
 2. **The menu boots Linux and LineageOS on the 8T.** First public release.
    The plan puts osier in the active slot's `recovery` partition, so a normal power-on still starts
    Android and restarting into recovery opens the menu. U-Boot has run only with the `dtbo` partition
