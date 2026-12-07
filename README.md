@@ -81,6 +81,11 @@ for it (decided 2026-12-07). Nothing here has run on a phone yet; the first test
    for each LUN, `scsi 1` and on) lists the partitions. Booting from memory flashes nothing, but ABL
    still merges the active slot's `dtbo` into the image; if that breaks it, the test needs the other
    slot active with its `dtbo` erased, both undone after.
+   **Passed on a KB2005 on 2026-12-07**, with the other slot active and its `dtbo` erased: with the
+   stock `dtbo` merged, the phone reset to fastboot about 10 seconds after ABL started U-Boot. The
+   menu showed on screen, the serial console worked over USB, and `scsi scan` and `part list` read
+   all six UFS LUNs (121 partitions, none of the EFI system type). ABL also needs board-id
+   `<0x10008 0>` (patch 0003).
 2. **The menu boots Linux and LineageOS on the 8T.** First public release.
 3. **The layout and installer**: three or more OSes on one phone.
 4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
