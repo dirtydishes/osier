@@ -72,7 +72,7 @@ run U-Boot commands, and the menu has no boot, USB mass storage or fastboot entr
 Commands typed at U-Boot's serial console can still write, as they can in any U-Boot. Only someone
 with the phone plugged into a computer can reach that console, and with the bootloader unlocked
 fastboot already lets them erase anything. Osier's rule is that nothing changes unless a person asks
-for it (decided 2026-12-07). Nothing here has run on a phone yet; the first test is milestone 1 below.
+for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
 
 ## Milestones
 
@@ -81,11 +81,13 @@ for it (decided 2026-12-07). Nothing here has run on a phone yet; the first test
    for each LUN, `scsi 1` and on) lists the partitions. Booting from memory flashes nothing, but ABL
    still merges the active slot's `dtbo` into the image; if that breaks it, the test needs the other
    slot active with its `dtbo` erased, both undone after.
-   **Passed on a KB2005 on 2026-12-07**, with the other slot active and its `dtbo` erased: with the
-   stock `dtbo` merged, the phone reset to fastboot about 10 seconds after ABL started U-Boot. The
-   menu showed on screen, the serial console worked over USB, and `scsi scan` and `part list` read
-   all six UFS LUNs (121 partitions, none of the EFI system type). ABL also needs board-id
-   `<0x10008 0>` (patch 0003).
+   **Passed on a KB2005 on 2026-12-07**, with board-id `<0x10008 0>` (patch 0003) and the other
+   slot active with its `dtbo` erased. The menu showed on screen, the serial console worked over
+   USB, and `scsi scan` and `part list` read all six UFS LUNs (121 partitions, none of the EFI
+   system type). On the slot with the stock `dtbo`, board-id `<8 0>` stayed in fastboot, and
+   `<0x10008 0>` dropped USB and was back in fastboot about 10 seconds later. Whether ABL objects to
+   the board-id or to a `dtbo` with no matching entry, and whether the stock `dtbo` caused that
+   reset, is untested; booting `<8 0>` with `dtbo` erased would tell.
 2. **The menu boots Linux and LineageOS on the 8T.** First public release.
 3. **The layout and installer**: three or more OSes on one phone.
 4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
