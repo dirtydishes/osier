@@ -213,16 +213,19 @@ for line in \
 	'# CONFIG_HIBERNATION is not set' \
 	'# CONFIG_SCSI_UFSHCD is not set' \
 	'# CONFIG_MMC is not set' \
-	'CONFIG_BLK_DEV_INITRD=y'
+	'CONFIG_BLK_DEV_INITRD=y' \
+	'CONFIG_CMDLINE=""' \
+	'CONFIG_INITRAMFS_SOURCE=""'
 do
 	if ! grep -qxF "$line" "$kbuild/.config"; then
 		echo "Linux config lacks: $line" >&2
 		exit 1
 	fi
 done
-# And no UFS or MMC driver built in by any other name.
-if grep -E '^CONFIG_(SCSI_UFS|MMC)[A-Z0-9_]*=y$' "$kbuild/.config"; then
-	echo "Linux config builds in a UFS or MMC driver (above)" >&2
+# No UFS or MMC driver built in by any other name, and no command line built
+# into the kernel that could add to or replace the menu's.
+if grep -E '^CONFIG_((SCSI_UFS|MMC)[A-Z0-9_]*|CMDLINE_(FORCE|EXTEND))=y$' "$kbuild/.config"; then
+	echo "Linux config has a setting it must not (above)" >&2
 	exit 1
 fi
 $kmake -j"$jobs" Image
