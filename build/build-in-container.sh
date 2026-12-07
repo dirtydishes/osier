@@ -390,7 +390,16 @@ echo "boot image: $size bytes (FIT $(wc -c < "$fit/linux-shell.itb"), kernel $(w
 # merges one of them into the device tree, and refuses to start the image if it can't.
 products="$img $dtb_name linux-$device.config"
 recovery_img=
+# A device that pins its overlays (RECOVERY_DTBO_IDS in device.env) must have them,
+# and overlays must come with their pin.
 if ls "$devdir"/recovery-dtbo/*.dts >/dev/null 2>&1; then
+	[ -n "${RECOVERY_DTBO_IDS:-}" ] ||
+		{ echo "$device has recovery-dtbo/ but no RECOVERY_DTBO_IDS" >&2; exit 1; }
+elif [ -n "${RECOVERY_DTBO_IDS:-}" ]; then
+	echo "$device sets RECOVERY_DTBO_IDS but has no recovery-dtbo/*.dts" >&2
+	exit 1
+fi
+if [ -n "${RECOVERY_DTBO_IDS:-}" ]; then
 	mkdir -p "$work/recovery-dtbo"
 	model=$(fdtget "$dtb" / model)
 	for f in "$devdir"/recovery-dtbo/*.dts; do
@@ -414,7 +423,19 @@ if ls "$devdir"/recovery-dtbo/*.dts >/dev/null 2>&1; then
 				exit 1
 			fi
 		done
+		board_id=$(fdtget -t x "$o" / qcom,board-id)
+		dtsi_no=$(fdtget -t x "$o" / oplus,dtsi_no)
+		pcb_range=$(fdtget -t x "$o" / oplus,pcb_range)
+		echo "$board_id;$dtsi_no;$pcb_range" >> "$work/recovery-dtbo.ids"
 	done
+	printf '%s\n' "$RECOVERY_DTBO_IDS" > "$work/recovery-dtbo.want"
+	if ! cmp -s "$work/recovery-dtbo.ids" "$work/recovery-dtbo.want"; then
+		echo "recovery-dtbo/ holds these entries:" >&2
+		cat "$work/recovery-dtbo.ids" >&2
+		echo "device.env's RECOVERY_DTBO_IDS names these:" >&2
+		cat "$work/recovery-dtbo.want" >&2
+		exit 1
+	fi
 	# Then apply each overlay to the device tree with ABL's own libufdt, as ABL does in
 	# recovery mode. Only that library is fetched: a shallow clone without file contents,
 	# whose LibUfdt files are fetched once, before the clone goes into the cache.
