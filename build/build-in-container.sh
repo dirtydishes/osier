@@ -183,7 +183,8 @@ for f in BUILDINFO "$dtb_name" SHA256SUMS "$img"; do
 	tmp=$(mktemp "$out/.$f.XXXXXX")
 	cat "$f" > "$tmp"
 	chmod 644 "$tmp"
-	mv -f "$tmp" "$out/$f"
+	# -T: rename onto the name itself, even if a link to a folder sits there.
+	mv -fT "$tmp" "$out/$f"
 done
 cat SHA256SUMS BUILDINFO
 cd /
