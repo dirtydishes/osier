@@ -46,22 +46,30 @@ bootloader can't be unlocked.
 
 ## Build
 
-Needs Docker (or Podman, with `CONTAINER_ENGINE=podman`) and a few GB of disk for the source cache.
+Needs Docker (or Podman, with `CONTAINER_ENGINE=podman`) and about 2 GB of disk for the source
+cache.
 
 ```sh
 ./build.sh oneplus-kebab
 ```
 
-The script builds a Debian container, downloads Linux and U-Boot into `cache/`, and writes
-`out/oneplus-kebab/`:
+The script builds a pinned Debian container (base image by digest, packages from a fixed
+snapshot.debian.org date), keeps Linux and U-Boot as shallow bare repositories in `cache/`, and
+writes `out/oneplus-kebab/`:
 
 - `u-boot-oneplus-kebab.img`: U-Boot as an Android boot image, for `fastboot boot`.
 - `sm8250-oneplus-kebab.dtb`: the device tree inside it.
-- `SHA256SUMS` and `BUILDINFO`: checksums, and the Linux and U-Boot commits used.
+- `SHA256SUMS` and `BUILDINFO`: checksums, and the sources, patches and toolchain used.
 
-Two builds of the same commit give identical images. Each device lives in `devices/<name>/`: a
-`device.env` with its pinned versions and boot image layout, and `linux-patches/` for device-tree
-patches not yet in Linux. Nothing here has run on a phone yet; the first test is milestone 1 below.
+The same commit gives the same bytes on arm64 and amd64 hosts. Files appear in `out/` only when a
+build completes. Each device lives in `devices/<name>/`: a `device.env` with its pinned versions and
+boot image layout, and `linux-patches/` for device-tree patches not yet in Linux, applied in name
+order with `git am`.
+
+The image boots straight to U-Boot's menu. It never writes the phone's storage and starts nothing
+found on it: UEFI variables stay in memory, capsule updates are off, and the menu has no boot or USB
+mass storage entry (`build/u-boot/`). Nothing here has run on a phone yet; the first test is
+milestone 1 below.
 
 ## Milestones
 
