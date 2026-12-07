@@ -157,7 +157,7 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    slot active and its `dtbo` erased, as in milestone 1. Mainline Linux v7.3 came up with a busybox
    shell on the screen (simpledrm and fbcon) and over USB (`/dev/cu.usbmodemosier1` on a Mac), with
    no storage driver, so it saw none of the phone's disks. Two runs: before and after review added
-   the FIT pin and took out kexec and `/dev/mem`. After `poweroff`, with USB connected, the phone
+   the FIT pin and took out kexec; `/dev/mem` was already gone in both. After `poweroff`, with USB connected, the phone
    came back in fastboot mode by itself. Still to come in this milestone: booting LineageOS from the
    menu, and where the menu lives.
 3. **The layout and installer**: three or more OSes on one phone.
