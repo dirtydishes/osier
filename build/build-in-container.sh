@@ -20,7 +20,8 @@ fi
 # run never leaves an older image looking current. build.sh does the same before the
 # container is built. Everything is built in a staging folder inside the container and
 # renamed into out/ once complete.
-rm -f "$out/SHA256SUMS" "$out/$img" "$out/u-boot-$device-recovery.img" "$out/BUILDINFO" \
+rm -f "$out/SHA256SUMS"
+rm -f "$out/$img" "$out/u-boot-$device-recovery.img" "$out/BUILDINFO" \
 	"$out/u-boot-nodtb.bin.gz" "$out/linux-$device.config"
 # And any temporary file an earlier build left while publishing (see the end).
 rm -f "$out"/.*.??????
