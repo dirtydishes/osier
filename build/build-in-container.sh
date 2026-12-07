@@ -48,12 +48,15 @@ stage=$work/stage
 mkdir -p "$stage"
 git config --global --add safe.directory '*'
 
-# fetch_bare <url> <ref> <cache dir>: clone once; a concurrent build that loses the race
-# discards its copy.
+# fetch_bare <url> <ref> <cache dir>: clone once, into a temporary folder named for this
+# build alone (the script runs as PID 1, so $$ would be the same in every container), then
+# rename it into place. A concurrent build that loses the race discards its copy; an
+# interrupted clone leaves a stray .tmp folder that blocks nothing.
 fetch_bare() {
 	[ -d "$3" ] && return 0
-	git clone -q --bare --depth 1 --branch "$2" "$1" "$3.tmp.$$"
-	mv -T "$3.tmp.$$" "$3" 2>/dev/null || rm -rf "$3.tmp.$$"
+	tmp=$(mktemp -d "$3.tmp.XXXXXX")
+	git clone -q --bare --depth 1 --branch "$2" "$1" "$tmp"
+	mv -T "$tmp" "$3" 2>/dev/null || rm -rf "$tmp"
 }
 
 # extract <bare repo> <ref> <dest> [paths...]: no pipe, so a failed archive stops the build.
