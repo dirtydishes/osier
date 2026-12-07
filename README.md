@@ -103,17 +103,58 @@ address on; U-Boot saves it as `prevbl_initrd_start_addr`, and the entry runs `b
   busybox, the allowed applets and `/dev/console`; if `/init`'s source or object code mounts
   anything but proc, sysfs, devtmpfs and configfs, or calls a function not on its list; or if a
   packed program names a disk device. `build/u-boot/check-env.sh` reads the environment U-Boot
-  builds and fails unless the menu opens with no timeout, runs from entry 0 with no gap, and boots
-  Linux only from entry 1 with exactly the command line and FIT pin it holds. The build also fails
-  if the kernel config allows modules, kexec, `/dev/mem`, a UFS or MMC driver or a built-in command
-  line, if the FIT lacks a matching SHA-256 for any part, or if the boot image outgrows 96 MiB, the
-  size of the 8T's `boot` partition.
+  builds and fails unless the menu opens with no timeout and shows again after each entry, its two
+  pages and every command they run are exactly the ones it holds, no path leaves a prompt for good,
+  and Linux boots only from the first page with exactly the command line and FIT pin it holds. The build also fails if the kernel config allows modules, kexec,
+  `/dev/mem`, a UFS or MMC driver or a built-in command line, if the FIT lacks a matching SHA-256
+  for any part, if the FIT outgrows 40 MiB (ABL loads it into a fixed region with U-Boot and the
+  device tree), or if either image outgrows 96 MiB, the size of the 8T's `boot` partition.
+
+### The recovery image
+
+`u-boot-oneplus-kebab-recovery.img` is the boot image, Linux shell included, plus a
+`recovery_dtbo`: four overlays, one per entry of LineageOS's kebab `recovery_dtbo`, each with that
+entry's `qcom,board-id`, `oplus,dtsi_no` and `oplus,pcb_range`. In recovery mode ABL merges the
+entry it picks into the device tree before it starts U-Boot, and goes back to fastboot if that
+fails. The build checks each overlay with ABL's own overlay code: it fetches `LibUfdt` from
+Qualcomm's SM8250 ABL (`build/ufdt/abl.env`), builds it for the build host, and applies each
+overlay to the image's device tree as ABL does; each must apply, keep the tree's `model` and
+`compatible`, and leave its marker (`osier,recovery-dtbo = "applied"` under `/soc@0`). It also
+checks the two images hold the same U-Boot, device tree and FIT. Use the boot image for
+`fastboot boot`: ABL boots an image sent that way as a boot image, so it ignores the
+`recovery_dtbo` and merges the active slot's `dtbo` partition.
 
 The image boots straight to U-Boot's menu. On its own it never writes the phone's storage and
 starts nothing found on it: UEFI variables stay in memory, capsule updates are off, fastboot can't
 run U-Boot commands, and the menu has no USB mass storage or fastboot entry and boots nothing from
 the phone (`build/u-boot/`). Its one boot entry, "Linux shell", starts only the kernel packed in the
 image, only when picked, and that Linux mounts none of the phone's storage.
+
+The menu works with the phone's keys alone: Volume Up and Down move, Power picks. Its first page
+is for someone holding the phone:
+
+- **LineageOS**: restarts the phone (`reset`). U-Boot writes no reboot reason and no `misc`
+  message, so ABL starts the active slot as on any start, unless a reboot reason the PMIC still
+  holds says otherwise. Qualcomm's ABL clears that reason once it has read it, where its
+  reset-reason protocol is new enough; whether OnePlus's does on the 8T is for a phone to show.
+- **Linux shell**: the kernel packed in the image, below.
+- **Power off**.
+- **Tools**: a second page with "Back", "Enable serial console gadget", "U-Boot shell (serial
+  console)", "Board info", "Dump environment", "Dump clocks" and "Dump bootargs".
+
+Every entry that returns shows the menu again, so the phone never sits at U-Boot's prompt, where
+its keys can't type (they send only Enter and the arrow keys). "U-Boot shell" opens that prompt only
+once the serial console is on, and the prompt goes back to the menu after 60 seconds without a
+command; at the console, `setenv bootretry -1` keeps it. U-Boot always lists an "Exit" entry last;
+here it shows the menu again. Nothing in the menu picks by itself, times out into an OS or
+remembers a choice: remembering would mean writing to the phone. The pages live in U-Boot's
+environment in memory only (`build/u-boot/osier-phone.env`).
+
+The Linux shell, once picked, has no key that leaves it: type `poweroff` or `reboot` over USB, or
+reset the phone with Power and Volume Up held together. That reset has been seen once, on a KB2005
+on 2026-12-07, at U-Boot's prompt, where Power alone and Power with Volume Down did nothing seen;
+under Linux it is untested.
+
 Commands typed at U-Boot's serial console can still write, as they can in any U-Boot. Only someone
 with the phone plugged into a computer can reach that console, and with the bootloader unlocked
 fastboot already lets them erase anything. Osier's rule is that nothing changes unless a person asks
@@ -162,14 +203,17 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    with `oplus,dtsi_no` and `oplus,pcb_range` also in osier's device tree (Linux patch 0004),
    osier started from `recovery_a`, both through the bootloader's Recovery item and through
    LineageOS's "Restart, Recovery", and U-Boot read the overlay's marker in its device tree.
-   That restart leaves `misc` alone, so the next power-on starts LineageOS again.
+   That restart leaves `misc` alone. The next start, a Power and Volume Up reset, went to
+   LineageOS; whether a plain power-on after a restart to recovery does too is untested.
+   The recovery image as built now, with the Linux shell's FIT in its ramdisk section, hasn't run
+   on a phone yet.
    **Linux: the menu's "Linux shell" booted on a KB2005 on 2026-12-07**, from memory with the other
    slot active and its `dtbo` erased, as in milestone 1. Mainline Linux v7.3 came up with a busybox
    shell on the screen (simpledrm and fbcon) and over USB (`/dev/cu.usbmodemosier1` on a Mac), with
    no storage driver, so it saw none of the phone's disks. Two runs: before and after review added
    the FIT pin and took out kexec; `/dev/mem` was already gone in both. After `poweroff`, with USB connected, the phone
    came back in fastboot mode by itself. Still to come in this milestone: booting LineageOS from the
-   menu, and where the menu lives.
+   menu.
 3. **The layout and installer**: three or more OSes on one phone.
 4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
 5. **More phones**: the OnePlus 8 and 8 Pro first, tested by their owners.
