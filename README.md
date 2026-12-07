@@ -93,8 +93,9 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    first run used only Power, so whether they work is unconfirmed.
 2. **The menu boots Linux and LineageOS on the 8T.** First public release.
    The plan puts osier in the active slot's `recovery` partition, so a normal power-on still starts
-   Android and restarting into recovery opens the menu. That needs ABL to merge the recovery image's
-   own `recovery_dtbo` rather than the `dtbo` partition. First try, on a KB2005 on 2026-12-07: osier's
+   Android and restarting into recovery opens the menu. U-Boot has run only with the `dtbo` partition
+   erased, and LineageOS needs `dtbo_a`, so this needs ABL to merge the recovery image's own
+   `recovery_dtbo` instead. First try, on a KB2005 on 2026-12-07: osier's
    image repacked with a `recovery_dtbo` of one overlay (the device tree's `qcom,msm-id` and
    `qcom,board-id`, no fragments), flashed to `recovery_a`. ABL went straight back to fastboot,
    both through `fastboot reboot-recovery` and through the bootloader's Recovery item; with
