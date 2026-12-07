@@ -304,6 +304,34 @@ cp "$work/Image.gz" "$work/initramfs.cpio.gz" "$fit/"
 cp "$dtb" "$fit/device.dtb"
 cp /src/build/linux/linux-shell.its "$fit/"
 (cd "$fit" && "$build/tools/mkimage" -q -f linux-shell.its linux-shell.itb)
+# bootm passes an image that has no hash node, so check the FIT has exactly these
+# three images and one configuration, and that each image's SHA-256 node matches
+# its data.
+itb=$fit/linux-shell.itb
+[ "$(fdtget -l "$itb" /images | tr '\n' ' ')" = "kernel ramdisk fdt " ] ||
+	{ echo "FIT images aren't kernel, ramdisk, fdt" >&2; exit 1; }
+[ "$(fdtget -l "$itb" /configurations | tr '\n' ' ')" = "shell " ] &&
+	[ "$(fdtget "$itb" /configurations default)" = shell ] ||
+	{ echo "FIT configurations aren't just the default 'shell'" >&2; exit 1; }
+index=0
+for part in kernel ramdisk fdt; do
+	[ "$(fdtget "$itb" "/configurations/shell" "$part")" = "$part" ] ||
+		{ echo "FIT configuration 'shell' doesn't use image $part" >&2; exit 1; }
+	[ "$(fdtget -l "$itb" "/images/$part")" = hash ] &&
+		[ "$(fdtget "$itb" "/images/$part/hash" algo)" = sha256 ] ||
+		{ echo "FIT image $part has no single sha256 hash node" >&2; exit 1; }
+	"$build/tools/dumpimage" -T flat_dt -p "$index" -o "$work/fit-part" "$itb" >/dev/null
+	sha256sum "$work/fit-part" > "$work/fit-part.sum"
+	read -r want _ < "$work/fit-part.sum"
+	bytes=$(fdtget -t bx "$itb" "/images/$part/hash" value)
+	got=
+	for b in $bytes; do
+		got=$got$(printf '%02x' "0x$b")
+	done
+	[ "$got" = "$want" ] ||
+		{ echo "FIT image $part: hash node $got, data $want" >&2; exit 1; }
+	index=$((index + 1))
+done
 
 # Pin the FIT in U-Boot's environment, so "Linux shell" boots only this FIT: the
 # entry runs hash -v on the ramdisk section against these before bootm. U-Boot
