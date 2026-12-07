@@ -213,8 +213,9 @@ int main(void)
 	sigprocmask(SIG_BLOCK, &set, NULL);
 
 	mount_all();
-	/* Kernel messages to the screen only when they're warnings or worse, so
-	 * late driver messages don't bury the prompt. dmesg shows them all. */
+	/* Kernel messages to the screen only when they're errors or worse (console
+	 * level 4 prints levels 0 to 3), so late driver messages don't bury the
+	 * prompt. dmesg shows them all. */
 	klogctl(8, NULL, 4);
 	say("Linux shell starting");
 	run_shell(&shells[0]);
