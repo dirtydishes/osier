@@ -108,7 +108,7 @@ for a in $args; do
 done
 # Outside comments, only linux_bootargs, the entry that passes it, and the menu's
 # read-only "Dump bootargs" may mention bootargs or root=.
-others=$(grep -vE '^(#|linux_bootargs=|linux_shell=setenv bootargs \$\{linux_bootargs\}; |bootmenu_[0-9]+=Dump bootargs=fdt addr)' "$env" |
+others=$(grep -vE '^(#|linux_bootargs=|linux_shell=setenv verify yes; setenv bootargs \$\{linux_bootargs\}; |bootmenu_[0-9]+=Dump bootargs=fdt addr)' "$env" |
 	grep -E 'bootargs|root=' || true)
 [ -z "$others" ] || fail "bootargs or root= outside linux_bootargs: $others"
 echo "initramfs check: passed"
