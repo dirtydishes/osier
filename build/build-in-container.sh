@@ -178,7 +178,8 @@ check_config() {
 }
 
 # 3. Linux, for the menu's "Linux shell": arm64 defconfig with every module turned
-# off, then osier's settings and the device's. Only Image is built; no modules.
+# off, then osier's settings and the device's. Only Image is built, and the kernel
+# can't load modules.
 kbuild=$work/linux-build
 kmake="make -s -C $linux O=$kbuild ARCH=arm64 CROSS_COMPILE=$cross"
 $kmake defconfig </dev/null >/dev/null
@@ -186,7 +187,31 @@ $kmake mod2noconfig </dev/null >/dev/null
 "$linux/scripts/kconfig/merge_config.sh" -m -O "$kbuild" "$kbuild/.config" \
 	/src/build/linux/osier.config "$devdir/linux.config" >/dev/null
 $kmake olddefconfig </dev/null >/dev/null
+# Then shut the doors a root shell could use to reach hardware the kernel has no
+# driver for: /dev/mem and /dev/port (raw device registers, the UFS controller's
+# among them) and module loading. MODULES goes off only now, once no driver is
+# left as a module: switched off earlier, kconfig would build every module in.
+if grep -q '=m$' "$kbuild/.config"; then
+	echo "kernel config still has modules:" >&2
+	grep '=m$' "$kbuild/.config" >&2
+	exit 1
+fi
+"$linux/scripts/config" --file "$kbuild/.config" -d MODULES -d DEVMEM -d DEVPORT
+$kmake olddefconfig </dev/null >/dev/null
 check_config "$kbuild/.config" /src/build/linux/osier.config "$devdir/linux.config"
+# Listed here, not read from a fragment, so an edited fragment can't drop them.
+for line in \
+	'# CONFIG_MODULES is not set' \
+	'# CONFIG_DEVMEM is not set' \
+	'# CONFIG_DEVPORT is not set' \
+	'# CONFIG_SCSI_UFSHCD is not set' \
+	'# CONFIG_MMC is not set'
+do
+	if ! grep -qxF "$line" "$kbuild/.config"; then
+		echo "Linux config lacks: $line" >&2
+		exit 1
+	fi
+done
 $kmake -j"$jobs" Image
 gzip -n -9 -c "$kbuild/arch/arm64/boot/Image" > "$work/Image.gz"
 cp "$kbuild/.config" "$stage/linux-$device.config"
