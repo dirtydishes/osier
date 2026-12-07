@@ -123,9 +123,18 @@ build=$work/u-boot-build
 make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" \
 	qcom_defconfig qcom-phone.config osier.config </dev/null >/dev/null
 make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" olddefconfig >/dev/null
-# Every setting in osier.config must survive the merge; kconfig drops what it can't apply.
-grep -E '^(CONFIG_|# CONFIG_)' /src/build/u-boot/osier.config | while IFS= read -r line; do
-	grep -qxF "$line" "$build/.config" || { echo "U-Boot config lacks: $line" >&2; exit 1; }
+# The safety settings are listed here, not read from osier.config, so an emptied or
+# edited fragment can't make the check pass. Each must be in the final .config.
+for line in \
+	'CONFIG_ENV_DEFAULT_ENV_TEXT_FILE="board/osier/osier-phone.env"' \
+	'CONFIG_EFI_VARIABLE_NO_STORE=y' \
+	'# CONFIG_EFI_VARIABLE_FILE_STORE is not set' \
+	'# CONFIG_EFI_CAPSULE_ON_DISK is not set'
+do
+	if ! grep -qxF "$line" "$build/.config"; then
+		echo "U-Boot config lacks: $line" >&2
+		exit 1
+	fi
 done
 make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" -j"$jobs"
 
