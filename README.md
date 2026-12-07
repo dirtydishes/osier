@@ -66,10 +66,13 @@ build completes. Each device lives in `devices/<name>/`: a `device.env` with its
 boot image layout, and `linux-patches/` for device-tree patches not yet in Linux, applied in name
 order with `git am`.
 
-The image boots straight to U-Boot's menu. It never writes the phone's storage and starts nothing
-found on it: UEFI variables stay in memory, capsule updates are off, fastboot can't run U-Boot commands,
-and the menu has no boot, USB mass storage or fastboot entry (`build/u-boot/`). Nothing here has run on a phone yet; the first test is
-milestone 1 below.
+The image boots straight to U-Boot's menu. On its own it never writes the phone's storage and
+starts nothing found on it: UEFI variables stay in memory, capsule updates are off, fastboot can't
+run U-Boot commands, and the menu has no boot, USB mass storage or fastboot entry (`build/u-boot/`).
+Commands typed at U-Boot's serial console can still write, as they can in any U-Boot. Only someone
+with the phone plugged into a computer can reach that console, and with the bootloader unlocked
+fastboot already lets them erase anything. Osier's rule is that nothing changes unless a person asks
+for it (decided 2026-12-07). Nothing here has run on a phone yet; the first test is milestone 1 below.
 
 ## Milestones
 
