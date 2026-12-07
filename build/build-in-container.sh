@@ -205,13 +205,19 @@ for line in \
 	'# CONFIG_DEVMEM is not set' \
 	'# CONFIG_DEVPORT is not set' \
 	'# CONFIG_SCSI_UFSHCD is not set' \
-	'# CONFIG_MMC is not set'
+	'# CONFIG_MMC is not set' \
+	'CONFIG_BLK_DEV_INITRD=y'
 do
 	if ! grep -qxF "$line" "$kbuild/.config"; then
 		echo "Linux config lacks: $line" >&2
 		exit 1
 	fi
 done
+# And no UFS or MMC driver built in by any other name.
+if grep -E '^CONFIG_(SCSI_UFS|MMC)[A-Z0-9_]*=y$' "$kbuild/.config"; then
+	echo "Linux config builds in a UFS or MMC driver (above)" >&2
+	exit 1
+fi
 $kmake -j"$jobs" Image
 gzip -n -9 -c "$kbuild/arch/arm64/boot/Image" > "$work/Image.gz"
 cp "$kbuild/.config" "$stage/linux-$device.config"
