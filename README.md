@@ -91,6 +91,14 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    untested. In the menu, Power selects; the volume keys moved nothing in the second run, and the
    first run used only Power, so whether they work is unconfirmed.
 2. **The menu boots Linux and LineageOS on the 8T.** First public release.
+   The plan puts osier in the active slot's `recovery` partition, so a normal power-on still starts
+   Android and restarting into recovery opens the menu. That needs ABL to merge the recovery image's
+   own `recovery_dtbo` rather than the `dtbo` partition. First try, on a KB2005 on 2026-12-07: osier's
+   image repacked with a `recovery_dtbo` of one overlay (the device tree's `qcom,msm-id` and
+   `qcom,board-id`, no fragments), flashed to `recovery_a`. ABL went straight back to fastboot,
+   though the same route started LineageOS's recovery. Untested causes: ABL accepts no overlay in that
+   table (LineageOS's carry no `qcom,msm-id` and have fragments), ABL wants a ramdisk in a recovery
+   image, or it ignores `recovery_dtbo`. Until one works, osier builds no recovery image.
 3. **The layout and installer**: three or more OSes on one phone.
 4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
 5. **More phones**: the OnePlus 8 and 8 Pro first, tested by their owners.
