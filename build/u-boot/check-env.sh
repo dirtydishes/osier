@@ -62,6 +62,9 @@ NF == 0 { next }
 	# until a page replaced it.
 	if (name ~ /^bootmenu_/)
 		fail(name " is set in the built-in environment")
+	# A key held at start would run this before bootcmd, outside the menu loop.
+	if (name ~ /^button_cmd_/)
+		fail(name " is set: a key held at start would run it before the menu")
 }
 END {
 	want["bootdelay"] = "0"
