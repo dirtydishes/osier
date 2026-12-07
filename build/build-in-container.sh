@@ -59,6 +59,16 @@ fetch_bare() {
 	mv -T "$tmp" "$3" 2>/dev/null || rm -rf "$tmp"
 }
 
+# check_commit <bare repo> <ref> <commit>: the tag must still name the pinned commit, so
+# a warm cache and a fresh clone can never build from different sources.
+check_commit() {
+	got=$(git -C "$1" rev-parse "$2^{commit}")
+	if [ "$got" != "$3" ]; then
+		echo "$1: $2 is $got, expected $3" >&2
+		exit 1
+	fi
+}
+
 # extract <bare repo> <ref> <dest> [paths...]: no pipe, so a failed archive stops the build.
 extract() {
 	repo=$1 ref=$2 dest=$3
@@ -72,6 +82,7 @@ extract() {
 # 1. Device tree, from Linux plus the device's patches.
 linux_git=/cache/linux-$LINUX_REF.git
 fetch_bare https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git "$LINUX_REF" "$linux_git"
+check_commit "$linux_git" "$LINUX_REF" "$LINUX_COMMIT"
 linux=$work/linux
 # Only the files a device tree build reads. input-event-codes.h is the header
 # include/dt-bindings/input links to.
@@ -102,6 +113,7 @@ esac
 # 2. U-Boot, with the generic Snapdragon config and the phone fragment.
 uboot_git=/cache/u-boot-$UBOOT_REF.git
 fetch_bare https://source.denx.de/u-boot/u-boot.git "$UBOOT_REF" "$uboot_git"
+check_commit "$uboot_git" "$UBOOT_REF" "$UBOOT_COMMIT"
 uboot=$work/u-boot
 extract "$uboot_git" "$UBOOT_REF" "$uboot"
 # osier's fragment and environment (build/u-boot/) go where kconfig finds fragments.
