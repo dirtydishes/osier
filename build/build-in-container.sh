@@ -458,31 +458,52 @@ if [ -n "${RECOVERY_DTBO_IDS:-}" ]; then
 		"$ufdt/ufdt_overlay.c" "$ufdt/sysdeps/libufdt_sysdeps_posix.c" \
 		"$libfdt/fdt.c" "$libfdt/fdt_ro.c" "$libfdt/fdt_rw.c" "$libfdt/fdt_wip.c" \
 		"$libfdt/fdt_sw.c" "$libfdt/fdt_strerror.c" "$libfdt/fdt_addresses.c"
-	# Each overlay must apply, leave the device tree's model and compatible as they were,
-	# and leave its marker (osier,recovery-dtbo = "applied"), which the base tree lacks.
-	marker='osier,recovery-dtbo = "applied";'
-	dtc -q -I dtb -O dts -o "$work/base.dts" "$dtb"
-	if grep -qF "$marker" "$work/base.dts"; then
-		echo "the device tree already has $marker" >&2
+	# Each overlay must have one shape: osier's model and compatible, the three
+	# selection ids, and one fragment on a label of the device tree that adds only the
+	# marker osier,recovery-dtbo = "applied". Applied by ABL's libufdt, it must give
+	# exactly the device tree with those root properties and that marker, and nothing
+	# else; compared as sorted source, so order doesn't matter.
+	dtc -q -s -I dtb -O dts -o "$work/base.dts" "$dtb"
+	if grep -qF 'osier,recovery-dtbo' "$work/base.dts"; then
+		echo "the device tree already has osier,recovery-dtbo" >&2
 		exit 1
 	fi
 	for o in "$work"/recovery-dtbo/*.dtbo; do
-		merged=$work/merged-$(basename "$o" .dtbo).dtb
+		n=$(basename "$o" .dtbo)
+		shape="$(fdtget -p "$o" / | tr '\n' ' ')/ $(fdtget -l "$o" / | tr '\n' ' ')/"
+		shape="$shape $(fdtget -l "$o" /fragment@0 | tr '\n' ' ')/"
+		shape="$shape $(fdtget -p "$o" /fragment@0/__overlay__ | tr '\n' ' ')/"
+		shape="$shape $(fdtget -l "$o" /fragment@0/__overlay__ | tr '\n' ' ')/"
+		want_shape="model compatible qcom,board-id oplus,dtsi_no oplus,pcb_range / fragment@0 __fixups__ / __overlay__ / osier,recovery-dtbo / /"
+		if [ "$shape" != "$want_shape" ] ||
+			[ "$(fdtget "$o" /fragment@0/__overlay__ osier,recovery-dtbo)" != applied ]; then
+			echo "$n: not the one shape osier's overlays have ($shape)" >&2
+			exit 1
+		fi
+		label=$(fdtget -p "$o" /__fixups__)
+		[ "$(fdtget "$o" /__fixups__ "$label")" = "/fragment@0:target:0" ] ||
+			{ echo "$n: its fixup isn't its fragment's target" >&2; exit 1; }
+		merged=$work/merged-$n.dtb
 		if ! "$work/ufdt-apply" "$dtb" "$o" "$merged"; then
-			echo "$(basename "$o"): ABL's libufdt refuses it" >&2
+			echo "$n: ABL's libufdt refuses it" >&2
 			exit 1
 		fi
-		if [ "$(fdtget "$merged" / model)" != "$model" ] ||
-			[ "$(fdtget "$merged" / compatible)" != "$compatible" ]; then
-			echo "$(basename "$o"): applied, it changes the model or compatible" >&2
+		expect=$work/expect-$n.dtb
+		cp "$dtb" "$expect"
+		for p in model compatible qcom,board-id oplus,dtsi_no oplus,pcb_range; do
+			# shellcheck disable=SC2046 # one word per byte
+			fdtput -t bx "$expect" / "$p" $(fdtget -t bx "$o" / "$p")
+		done
+		fdtput -t s "$expect" "$(fdtget "$dtb" /__symbols__ "$label")" \
+			osier,recovery-dtbo applied
+		dtc -q -s -I dtb -O dts -o "$merged.dts" "$merged"
+		dtc -q -s -I dtb -O dts -o "$expect.dts" "$expect"
+		if ! cmp -s "$merged.dts" "$expect.dts"; then
+			echo "$n: applied, the tree differs from the device tree beyond its ids and marker:" >&2
+			diff "$expect.dts" "$merged.dts" >&2 || true
 			exit 1
 		fi
-		dtc -q -I dtb -O dts -o "$merged.dts" "$merged"
-		if ! grep -qF "$marker" "$merged.dts"; then
-			echo "$(basename "$o"): applied, but the merged tree lacks $marker" >&2
-			exit 1
-		fi
-		echo "recovery overlay $(basename "$o"): ABL's libufdt applies it"
+		echo "recovery overlay $n: ABL's libufdt applies it, adding only its ids and marker"
 	done
 	python3 -I /src/build/mkdtboimg.py "$work/recovery-dtbo.img" "$work"/recovery-dtbo/*.dtbo
 	recovery_img=u-boot-$device-recovery.img
