@@ -135,11 +135,15 @@ for f in "$devdir"/linux-patches/[0-9]*; do
 	echo "patch=$(basename "$f") $(sha256sum "$f" | cut -d' ' -f1)" >> BUILDINFO
 done
 
-# Copy each file under a hidden name, then rename it, so out/ only ever holds whole
-# files under their final names. The image goes last.
+# Publish each file through a temporary file only this build can have created
+# (mktemp opens it exclusively, so a link planted in out/ is never followed), then
+# rename it over the final name, which replaces a link there rather than its target.
+# out/ only ever holds whole files under their final names. The image goes last.
 for f in BUILDINFO "$dtb_name" SHA256SUMS "$img"; do
-	cp "$f" "$out/.$f.partial"
-	mv -f "$out/.$f.partial" "$out/$f"
+	tmp=$(mktemp "$out/.$f.XXXXXX")
+	cat "$f" > "$tmp"
+	chmod 644 "$tmp"
+	mv -f "$tmp" "$out/$f"
 done
 cat SHA256SUMS BUILDINFO
 cd /
