@@ -18,6 +18,9 @@ mkdir -p "$out"
 # container and renamed into out/ once complete.
 rm -f "$out/$img" "$out/$dtb_name" "$out/SHA256SUMS" "$out/BUILDINFO" "$out/u-boot-nodtb.bin.gz"
 jobs=$(nproc)
+# Always the cross compiler, on arm64 hosts too: one compiler for every host, so the
+# same commit gives the same bytes, and U-Boot embeds the compiler's version string.
+cross=aarch64-linux-gnu-
 export GIT_AUTHOR_NAME=osier GIT_AUTHOR_EMAIL=build@osier.invalid
 export GIT_COMMITTER_NAME=osier GIT_COMMITTER_EMAIL=build@osier.invalid
 export SOURCE_DATE_EPOCH=0
@@ -84,9 +87,9 @@ fetch_bare https://source.denx.de/u-boot/u-boot.git "$UBOOT_REF" "$uboot_git"
 uboot=$work/u-boot
 extract "$uboot_git" "$UBOOT_REF" "$uboot"
 build=$work/u-boot-build
-make -s -C "$uboot" O="$build" qcom_defconfig qcom-phone.config </dev/null >/dev/null
-make -s -C "$uboot" O="$build" olddefconfig >/dev/null
-make -s -C "$uboot" O="$build" -j"$jobs"
+make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" qcom_defconfig qcom-phone.config </dev/null >/dev/null
+make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" olddefconfig >/dev/null
+make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" -j"$jobs"
 
 # 3. Boot image: gzipped U-Boot as the kernel, the device tree beside it.
 gzip -n -9 -c "$build/u-boot-nodtb.bin" > "$work/u-boot-nodtb.bin.gz"
@@ -102,9 +105,16 @@ sha256sum "$img" "$dtb_name" > SHA256SUMS
 {
 	echo "device=$device"
 	echo "linux=$LINUX_REF $(git -C "$linux_git" rev-parse "$LINUX_REF^{commit}")"
-	echo "linux-patches=$(cat "$devdir"/linux-patches/*.patch | sha256sum | cut -d' ' -f1)"
 	echo "u-boot=$UBOOT_REF $(git -C "$uboot_git" rev-parse "$UBOOT_REF^{commit}")"
+	echo "debian-snapshot=$OSIER_SNAPSHOT"
+	echo "compiler=$("${cross}gcc" -dumpfullversion) ($(dpkg-query -W -f '${Version}' "gcc-aarch64-linux-gnu"))"
+	echo "dtc=$(dpkg-query -W -f '${Version}' device-tree-compiler)"
+	echo "mkbootimg=$(dpkg-query -W -f '${Version}' mkbootimg)"
 } > BUILDINFO
+# One line per patch file, hashed by name: no pipe to hide a failure.
+for f in "$devdir"/linux-patches/[0-9]*; do
+	echo "patch=$(basename "$f") $(sha256sum "$f" | cut -d' ' -f1)" >> BUILDINFO
+done
 
 # Copy each file under a hidden name, then rename it, so out/ only ever holds whole
 # files under their final names. The image goes last.
