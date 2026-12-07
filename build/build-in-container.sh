@@ -152,7 +152,9 @@ for line in \
 	'# CONFIG_FASTBOOT_OEM_RUN is not set' \
 	'# CONFIG_FASTBOOT_CMD_OEM_CONSOLE is not set' \
 	'# CONFIG_FASTBOOT_UUU_SUPPORT is not set' \
-	'# CONFIG_FASTBOOT_FLASH_BLOCK is not set'
+	'# CONFIG_FASTBOOT_FLASH_BLOCK is not set' \
+	'CONFIG_CMD_HASH=y' \
+	'CONFIG_HASH_VERIFY=y'
 do
 	if ! grep -qxF "$line" "$build/.config"; then
 		echo "U-Boot config lacks: $line" >&2
@@ -290,6 +292,20 @@ cp "$work/Image.gz" "$work/initramfs.cpio.gz" "$fit/"
 cp "$dtb" "$fit/device.dtb"
 cp /src/build/linux/linux-shell.its "$fit/"
 (cd "$fit" && "$build/tools/mkimage" -q -f linux-shell.its linux-shell.itb)
+
+# Pin the FIT in U-Boot's environment, so "Linux shell" boots only this FIT: the
+# entry runs hash -v on the ramdisk section against these before bootm. U-Boot
+# is built again with them; only the environment changes.
+fit_size=$(wc -c < "$fit/linux-shell.itb")
+sha256sum "$fit/linux-shell.itb" > "$work/fit.sum"
+read -r fit_sha256 _ < "$work/fit.sum"
+{
+	echo
+	echo "# Added by the build: the FIT in this image's ramdisk section."
+	printf 'linux_fit_size=0x%x\n' "$fit_size"
+	echo "linux_fit_sha256=$fit_sha256"
+} >> "$uboot/board/osier/osier-phone.env"
+make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" -j"$jobs"
 
 # 7. Boot image: gzipped U-Boot as the kernel, the device tree beside it, and the
 # FIT as the ramdisk.
