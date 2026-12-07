@@ -10,10 +10,11 @@ On a OnePlus 8T (KB2005, 2026-12-07), with qcom,board-id <QCOM_BOARD_ID_MTP 0>
 (<8 0>) and the stock LineageOS dtbo on the active slot, ABL accepted the
 image over fastboot boot and stayed in fastboot without starting it. With
 <0x10008 0> it handed over; with the stock dtbo the phone returned to
-fastboot about 10 seconds later, and with dtbo erased U-Boot ran. Whether
-ABL needs 0x10008 itself, or only a dtbo entry matching the DTB's board-id,
-is untested: <8 0> with dtbo erased would tell. 0x10008 is what LineageOS
-24.0's kebab dtbo entries and sm8250-sony-xperia-edo.dtsi use.
+fastboot about 10 seconds later, and with dtbo erased U-Boot ran. A later
+run the same day booted <8 0> with dtbo erased, so ABL needs no particular
+board-id, only a dtbo entry matching the DTB's when a dtbo is present.
+0x10008 stays because it is what LineageOS 24.0's kebab dtbo entries carry
+(and sm8250-sony-xperia-edo.dtsi uses), so the stock dtbo matches it.
 ---
  arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
