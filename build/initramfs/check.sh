@@ -1,7 +1,8 @@
 #!/bin/sh
-# Fail the build if the Linux shell's initramfs or kernel command line could
-# reach the phone's storage. Run by build-in-container.sh on what it packs.
-# Usage: check.sh <gen_init_cpio list> <init.c> <U-Boot env> <binary>...
+# Fail the build if the Linux shell's initramfs could reach the phone's storage.
+# Run by build-in-container.sh on what it packs; build/u-boot/check-env.sh checks
+# the menu's Linux entry and command line.
+# Usage: check.sh <gen_init_cpio list> <init.c> <binary>...
 #
 # The allowed lists live here, not in the files they check, so editing busybox's
 # config or the init can't make the check pass. What it enforces:
@@ -11,12 +12,11 @@
 # - busybox has only the listed applets: none that mounts, writes a disk (dd,
 #   mkfs, fdisk, blkdiscard), makes device nodes or loads modules;
 # - /init mounts only proc, sysfs, devtmpfs and configfs, through one call;
-# - no packed program names a disk device (/dev/sd*, /dev/block, ...);
-# - the menu's Linux entry and command line are exactly the ones listed below.
+# - no packed program names a disk device (/dev/sd*, /dev/block, ...).
 set -eu
 
-list=$1 init=$2 env=$3
-shift 3
+list=$1 init=$2
+shift 2
 
 fail() {
 	echo "initramfs check: $*" >&2
@@ -109,20 +109,4 @@ for bin in "$@"; do
 	fi
 done
 
-# 4. The menu's Linux entry and command line are exactly these: no root=, init=,
-# rdinit= or rw, the FIT's hashes always checked, and nothing set between them
-# and bootm. Changing either means changing this check too.
-expected_args='console=tty0 fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused'
-expected_shell='if setenv verify yes && setenv bootargs ${linux_bootargs} && env exists prevbl_initrd_start_addr && hash -v sha256 ${prevbl_initrd_start_addr} ${linux_fit_size} ${linux_fit_sha256}; then bootm ${prevbl_initrd_start_addr}; else echo Linux shell not started: no FIT, or not the one built with this U-Boot; fi; pause'
-[ "$(grep -c '^linux_bootargs=' "$env")" = 1 ] || fail "linux_bootargs is not set exactly once"
-[ "$(grep -c '^linux_shell=' "$env")" = 1 ] || fail "linux_shell is not set exactly once"
-args=$(sed -n 's/^linux_bootargs=//p' "$env")
-shell=$(sed -n 's/^linux_shell=//p' "$env")
-[ "$args" = "$expected_args" ] || fail "linux_bootargs is '$args', expected '$expected_args'"
-[ "$shell" = "$expected_shell" ] || fail "linux_shell is '$shell', expected '$expected_shell'"
-# Outside comments and those two lines, only the menu's read-only "Dump bootargs"
-# may mention bootargs or root=, and nothing else may boot an OS.
-others=$(grep -vE '^(#|linux_bootargs=|linux_shell=|bootmenu_[0-9]+=Dump bootargs=fdt addr \$fdt_addr_r; fdt print /chosen bootargs; pause$)' "$env" |
-	grep -E 'bootargs|root=|(^|[^a-z_])(bootm|booti|bootz|bootefi|bootflow|boota|bootelf|bootvx|go|abootimg)([^a-z_]|$)' || true)
-[ -z "$others" ] || fail "the environment sets bootargs or boots something outside linux_shell: $others"
 echo "initramfs check: passed"
