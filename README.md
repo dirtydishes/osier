@@ -133,8 +133,8 @@ build also checks the two images have the same header, U-Boot, device tree and F
 
 The image boots straight to U-Boot's menu. On its own it never writes the phone's storage and
 starts nothing found on it: UEFI variables stay in memory, capsule updates are off, fastboot can't
-run U-Boot commands, U-Boot doesn't start UFS (that writes device settings; `scsi scan` at the
-serial console still does), and the menu has no USB mass storage or fastboot entry and boots
+run U-Boot commands, U-Boot doesn't start UFS (that writes device settings; no `preboot` scan and
+no capsule support, whose start-up code probes UFS; `scsi scan` at the serial console still does), and the menu has no USB mass storage or fastboot entry and boots
 nothing from the phone (`build/u-boot/`). Its one boot entry, "Linux shell", starts only the kernel packed in the
 image, only when picked, and that Linux mounts none of the phone's storage.
 
@@ -153,7 +153,8 @@ is for someone holding the phone:
 Every entry that returns shows the menu again, so the phone never sits at U-Boot's prompt, where
 its keys can't type (they send only Enter and the arrow keys). "Enable serial console gadget" waits
 up to 20 seconds for a computer on USB (U-Boot patch 0003; U-Boot alone waits for ever), then says
-whether one answered. "U-Boot shell" opens the prompt only once that console really started, and
+whether one answered; unplugging the cable later leaves the console waiting for the computer to come
+back (patch 0004; U-Boot alone faults on its next output). "U-Boot shell" opens the prompt only once that console really started, and
 the prompt goes back to the menu after 60 seconds without a command; at the console, `setenv
 bootretry -1` keeps it. No key held at start runs anything before the menu. U-Boot always lists an "Exit" entry last;
 here it shows the menu again. Nothing in the menu picks by itself, times out into an OS or
