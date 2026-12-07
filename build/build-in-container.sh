@@ -486,10 +486,12 @@ if [ -n "${RECOVERY_DTBO_IDS:-}" ]; then
 	for o in "$work"/recovery-dtbo/*.dtbo; do
 		n=$(basename "$o" .dtbo)
 		shape="$(fdtget -p "$o" / | tr '\n' ' ')/ $(fdtget -l "$o" / | tr '\n' ' ')/"
+		shape="$shape $(fdtget -p "$o" /fragment@0 | tr '\n' ' ')/"
 		shape="$shape $(fdtget -l "$o" /fragment@0 | tr '\n' ' ')/"
 		shape="$shape $(fdtget -p "$o" /fragment@0/__overlay__ | tr '\n' ' ')/"
 		shape="$shape $(fdtget -l "$o" /fragment@0/__overlay__ | tr '\n' ' ')/"
-		want_shape="model compatible qcom,board-id oplus,dtsi_no oplus,pcb_range / fragment@0 __fixups__ / __overlay__ / osier,recovery-dtbo / /"
+		shape="$shape $(fdtget -p "$o" /__fixups__ | wc -l | tr -d ' ') fixup/"
+		want_shape="model compatible qcom,board-id oplus,dtsi_no oplus,pcb_range / fragment@0 __fixups__ / target / __overlay__ / osier,recovery-dtbo / / 1 fixup/"
 		if [ "$shape" != "$want_shape" ] ||
 			[ "$(fdtget "$o" /fragment@0/__overlay__ osier,recovery-dtbo)" != applied ]; then
 			echo "$n: not the one shape osier's overlays have ($shape)" >&2
@@ -529,6 +531,14 @@ print(struct.unpack(">I", open(sys.argv[1], "rb").read()[4:8])[0])' "$merged")
 		echo "recovery overlay $n: ABL's libufdt applies it, adding only its ids and marker ($merged_size bytes)"
 	done
 	python3 -I /src/build/mkdtboimg.py "$work/recovery-dtbo.img" "$work"/recovery-dtbo/*.dtbo
+	# ABL refuses a recovery_dtbo over 24 MiB, rounded up to a page (DTBO_MAX_SIZE_ALLOWED,
+	# CheckImageHeader in BootLinux.c).
+	dtbo_size=$(wc -c < "$work/recovery-dtbo.img")
+	dtbo_pages=$(((dtbo_size + BOOTIMG_PAGESIZE - 1) / BOOTIMG_PAGESIZE))
+	if [ $((dtbo_pages * BOOTIMG_PAGESIZE)) -gt $((24 * 1024 * 1024)) ]; then
+		echo "the recovery_dtbo is $dtbo_size bytes, over ABL's 24 MiB" >&2
+		exit 1
+	fi
 	recovery_img=u-boot-$device-recovery.img
 	mkimg --recovery_dtbo "$work/recovery-dtbo.img" --output "$stage/$recovery_img"
 	size=$(wc -c < "$stage/$recovery_img")
