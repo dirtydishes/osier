@@ -141,13 +141,14 @@ printf '%s\n' \
 	'	{ "configfs", "/sys/kernel/config", "configfs" },' > "$tmp/table.want"
 cmp -s "$tmp/table" "$tmp/table.want" ||
 	fail "init.c's mount table isn't proc, sysfs, devtmpfs and configfs: $(cat "$tmp/table")"
-for line in \
-	'		if (mount(mounts[i].source, mounts[i].target, mounts[i].type,' \
-	'			  MS_NOSUID | MS_NOEXEC, NULL) && errno != EBUSY)'
-do
-	count -xF -- "$line" "$init"
-	[ "$count" = 1 ] || fail "init.c's mount call isn't the one this check holds: $line"
-done
+# The call is these two lines, one after the other: a copy of either elsewhere,
+# in a comment say, doesn't count.
+call1='		if (mount(mounts[i].source, mounts[i].target, mounts[i].type,'
+call2='			  MS_NOSUID | MS_NOEXEC, NULL) && errno != EBUSY)'
+count -xF -- "$call1" "$init"
+[ "$count" = 1 ] || fail "init.c's mount call doesn't start with the line this check holds"
+next=$(awk -v first="$call1" 'found { print; exit } $0 == first { found = 1 }' "$init")
+[ "$next" = "$call2" ] || fail "init.c's mount call doesn't go on with the line this check holds: $next"
 # Outside #include lines the word mount appears once: that call.
 search -v '^#include' "$init" > "$tmp/body" || true
 search -oE '(^|[^A-Za-z0-9_])mount([^A-Za-z0-9_]|$)' "$tmp/body" > "$tmp/mounts" || true
