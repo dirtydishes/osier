@@ -77,17 +77,15 @@ for word in umount pivot_root chroot mknod 'syscall(' BLK '/dev/sd' '/dev/block'
 		fail "init.c contains $word"
 	fi
 done
-table=$(mktemp)
-grep -E '^[[:space:]]*\{ "[^"]*", "[^"]*", "[^"]*" \},' "$init" > "$table" || true
-[ -s "$table" ] || fail "init.c's mount table is empty or unreadable"
-while IFS='"' read -r _ source _ target _ type _; do
-	case "$type" in
-	proc | sysfs | devtmpfs | configfs) ;;
-	*) fail "init.c mounts type $type on $target" ;;
-	esac
-	[ "$source" = "$type" ] || fail "init.c mounts source $source, not $type"
-done < "$table"
-rm -f "$table"
+# The table, from its opening line to its closing "};", must be exactly these
+# four entries, one per line: anything else, however it is spelled, fails.
+[ "$(grep -c 'mounts\[\] = {$' "$init")" = 1 ] || fail "init.c has no single mounts[] table"
+table=$(sed -n '/mounts\[\] = {$/,/^};$/p' "$init" | sed '1d;$d')
+expected='	{ "proc", "/proc", "proc" },
+	{ "sysfs", "/sys", "sysfs" },
+	{ "devtmpfs", "/dev", "devtmpfs" },
+	{ "configfs", "/sys/kernel/config", "configfs" },'
+[ "$table" = "$expected" ] || fail "init.c's mount table isn't proc, sysfs, devtmpfs and configfs: $table"
 
 # 3. No packed program names a disk device.
 [ $# -gt 0 ] || fail "no programs given to scan"
