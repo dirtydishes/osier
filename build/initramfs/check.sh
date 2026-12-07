@@ -125,8 +125,9 @@ while IFS= read -r line; do
 	*) fail "init.c has a preprocessor line this check doesn't know: $line" ;;
 	esac
 done < "$tmp/directives"
+# %: and ??= are C's other spellings of #, which the directive scan above misses.
 for word in umount pivot_root chroot mknod syscall SYS_ __NR_ fsopen fsmount fsconfig \
-	move_mount open_tree asm '##' BLK /dev/sd /dev/block /dev/mmc; do
+	move_mount open_tree asm '##' '%:' '??=' BLK /dev/sd /dev/block /dev/mmc; do
 	if search -qF -- "$word" "$init"; then
 		fail "init.c contains $word"
 	fi
