@@ -16,20 +16,44 @@ export GIT_AUTHOR_NAME=osier GIT_AUTHOR_EMAIL=build@osier.invalid
 export GIT_COMMITTER_NAME=osier GIT_COMMITTER_EMAIL=build@osier.invalid
 export SOURCE_DATE_EPOCH=0
 
+# Sources live in the cache as shallow bare repositories, shared by builds and only
+# ever added to. Each build extracts what it needs into its own folder inside the
+# container: case-sensitive, and private to this build.
+work=$(mktemp -d)
+git config --global --add safe.directory '*'
+
+# fetch_bare <url> <ref> <cache dir>: clone once; a concurrent build that loses the race
+# discards its copy.
+fetch_bare() {
+	[ -d "$3" ] && return 0
+	git clone -q --bare --depth 1 --branch "$2" "$1" "$3.tmp.$$"
+	mv -T "$3.tmp.$$" "$3" 2>/dev/null || rm -rf "$3.tmp.$$"
+}
+
+# extract <bare repo> <ref> <dest> [paths...]: no pipe, so a failed archive stops the build.
+extract() {
+	repo=$1 ref=$2 dest=$3
+	shift 3
+	git -C "$repo" archive -o "$work/archive.tar" "$ref" "$@"
+	mkdir -p "$dest"
+	tar -xf "$work/archive.tar" -C "$dest"
+	rm -f "$work/archive.tar"
+}
+
 # 1. Device tree, from Linux plus the device's patches.
-linux=/cache/linux-$LINUX_REF
-if [ ! -d "$linux/.git" ]; then
-	git -c advice.detachedHead=false clone -q --depth 1 --sparse --branch "$LINUX_REF" \
-		https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git "$linux"
-fi
-# Only the files a device tree build reads. include/uapi/linux holds headers that
-# include/dt-bindings links to, such as input-event-codes.h.
-git -C "$linux" sparse-checkout set arch/arm64/boot/dts/qcom include/dt-bindings \
-	include/uapi/linux scripts/dtc/include-prefixes Documentation/devicetree/bindings/arm
-git -C "$linux" am --abort >/dev/null 2>&1 || true
-git -C "$linux" checkout -q -f --detach "$LINUX_REF"
-if ls "$devdir"/linux-patches/*.patch >/dev/null 2>&1; then
-	git -C "$linux" am -q "$devdir"/linux-patches/*.patch
+linux_git=/cache/linux-$LINUX_REF.git
+fetch_bare https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git "$LINUX_REF" "$linux_git"
+linux=$work/linux
+# Only the files a device tree build reads. input-event-codes.h is the header
+# include/dt-bindings/input links to.
+extract "$linux_git" "$LINUX_REF" "$linux" arch/arm64/boot/dts/qcom include/dt-bindings \
+	include/uapi/linux/input-event-codes.h scripts/dtc/include-prefixes \
+	Documentation/devicetree/bindings/arm/qcom.yaml
+git -C "$linux" init -q
+git -C "$linux" add -A
+git -C "$linux" commit -q -m "$LINUX_REF"
+if ls "$devdir"/linux-patches/[0-9]* >/dev/null 2>&1; then
+	git -C "$linux" am -q "$devdir"/linux-patches/[0-9]*
 fi
 
 dtb=$out/$(basename "$DTS").dtb
@@ -37,8 +61,8 @@ rm -f "$dtb" "$out"/*.img "$out/SHA256SUMS" "$out/BUILDINFO"
 # Two steps, not a pipe: sh has no pipefail, so a failed cpp would go unnoticed.
 cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
 	-I "$linux/include" -I "$linux/arch/arm64/boot/dts" -I "$linux/scripts/dtc/include-prefixes" \
-	-o /tmp/device.dts "$linux/arch/arm64/boot/dts/$DTS.dts"
-dtc -q -@ -I dts -O dtb -o "$dtb" /tmp/device.dts
+	-o "$work/device.dts" "$linux/arch/arm64/boot/dts/$DTS.dts"
+dtc -q -@ -I dts -O dtb -o "$dtb" "$work/device.dts"
 # The board's compatible string must come through, or the device tree is not this board.
 compatible=$(fdtget "$dtb" / compatible)
 echo "device tree: $compatible, $(wc -c < "$dtb") bytes"
@@ -48,14 +72,11 @@ case "$compatible" in
 esac
 
 # 2. U-Boot, with the generic Snapdragon config and the phone fragment.
-uboot=/cache/u-boot-$UBOOT_REF
-if [ ! -d "$uboot/.git" ]; then
-	git -c advice.detachedHead=false clone -q --depth 1 --branch "$UBOOT_REF" \
-		https://source.denx.de/u-boot/u-boot.git "$uboot"
-fi
-git -C "$uboot" checkout -q -f --detach "$UBOOT_REF"
-build=/tmp/u-boot-build
-rm -rf "$build"
+uboot_git=/cache/u-boot-$UBOOT_REF.git
+fetch_bare https://source.denx.de/u-boot/u-boot.git "$UBOOT_REF" "$uboot_git"
+uboot=$work/u-boot
+extract "$uboot_git" "$UBOOT_REF" "$uboot"
+build=$work/u-boot-build
 make -s -C "$uboot" O="$build" qcom_defconfig qcom-phone.config </dev/null >/dev/null
 make -s -C "$uboot" O="$build" olddefconfig >/dev/null
 make -s -C "$uboot" O="$build" -j"$jobs"
@@ -74,8 +95,9 @@ cd "$out"
 sha256sum "$(basename "$img")" "$(basename "$dtb")" > SHA256SUMS
 {
 	echo "device=$device"
-	echo "linux=$LINUX_REF $(git -C "$linux" rev-parse "$LINUX_REF^{commit}")"
+	echo "linux=$LINUX_REF $(git -C "$linux_git" rev-parse "$LINUX_REF^{commit}")"
 	echo "linux-patches=$(cat "$devdir"/linux-patches/*.patch | sha256sum | cut -d' ' -f1)"
-	echo "u-boot=$UBOOT_REF $(git -C "$uboot" rev-parse HEAD)"
+	echo "u-boot=$UBOOT_REF $(git -C "$uboot_git" rev-parse "$UBOOT_REF^{commit}")"
 } > BUILDINFO
 cat SHA256SUMS BUILDINFO
+rm -rf "$work"
