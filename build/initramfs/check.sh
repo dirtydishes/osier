@@ -116,6 +116,11 @@ done < "$list"
 if search -q '\\$' "$init"; then
 	fail "init.c continues a line with a backslash"
 fi
+# A comment counts as space to the preprocessor, so "/**/ #define" is a directive the
+# scan below would miss: refuse a # anywhere after a comment's end on its line.
+if search -qE '\*/.*#' "$init"; then
+	fail "init.c has a # after a comment on the same line"
+fi
 search -E '^[[:space:]]*#' "$init" > "$tmp/directives" || true
 while IFS= read -r line; do
 	case "$line" in
