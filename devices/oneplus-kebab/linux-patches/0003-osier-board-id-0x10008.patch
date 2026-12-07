@@ -1,17 +1,19 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: osier <build@osier.invalid>
 Date: Mon, 7 Dec 2026 17:15:54 +0000
-Subject: [PATCH] arm64: dts: qcom: oneplus-common: board-id 0x10008 so ABL
- picks this DTB (osier)
+Subject: [PATCH] arm64: dts: qcom: oneplus-common: board-id MTP v1.0 so ABL
+ starts this DTB (osier)
 
 Local osier patch on top of the "Add OnePlus 8T" v6 series; not sent upstream.
 
-With qcom,board-id = <QCOM_BOARD_ID_MTP 0x0> (<8 0>), the OnePlus 8T's ABL
-accepted the boot image over fastboot boot but never started it and stayed
-in fastboot. LineageOS 24.0's kebab dtbo entries all carry board-id
-<0x10008 0>, as do sm8250-xiaomi-elish-common.dtsi and
-sm8250-sony-xperia-edo.dtsi. With <0x10008 0>, ABL boots the image
-(KB2005, 2026-12-07).
+On a OnePlus 8T (KB2005, 2026-12-07), with qcom,board-id <QCOM_BOARD_ID_MTP 0>
+(<8 0>) and the stock LineageOS dtbo on the active slot, ABL accepted the
+image over fastboot boot and stayed in fastboot without starting it. With
+<0x10008 0> it handed over; with the stock dtbo the phone returned to
+fastboot about 10 seconds later, and with dtbo erased U-Boot ran. Whether
+ABL needs 0x10008 itself, or only a dtbo entry matching the DTB's board-id,
+is untested: <8 0> with dtbo erased would tell. 0x10008 is what LineageOS
+24.0's kebab dtbo entries and sm8250-sony-xperia-edo.dtsi use.
 ---
  arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
@@ -25,7 +27,7 @@ index afbaf7c..46601ed 100644
  	chassis-type = "handset";
  	qcom,msm-id = <QCOM_ID_SM8250 0x20001>;
 -	qcom,board-id = <QCOM_BOARD_ID_MTP 0x0>;
-+	qcom,board-id = <0x10008 0x0>;
++	qcom,board-id = <QCOM_BOARD_ID(MTP, 1, 0) 0x0>;
  
  	aliases {
  		serial0 = &uart12;
