@@ -64,7 +64,8 @@ writes `out/oneplus-kebab/`:
 The same commit gives the same bytes on arm64 and amd64 hosts. Files appear in `out/` only when a
 build completes. Each device lives in `devices/<name>/`: a `device.env` with its pinned versions and
 boot image layout, and `linux-patches/` for device-tree patches not yet in Linux, applied in name
-order with `git am`.
+order with `git am`. U-Boot patches not yet in U-Boot sit in `build/u-boot/patches/` and apply to
+every device's build, in name order with `git apply`. `BUILDINFO` lists every patch with its SHA-256.
 
 The image boots straight to U-Boot's menu. On its own it never writes the phone's storage and
 starts nothing found on it: UEFI variables stay in memory, capsule updates are off, fastboot can't
@@ -89,13 +90,14 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    day booted `<8 0>` with `dtbo` erased, so ABL does not need `<0x10008 0>`. Most likely `<8 0>`
    stayed in fastboot because no stock `dtbo` entry matches it; the second run also used the other
    slot, so the slot is not ruled out. Whether the stock `dtbo` caused the reset is
-   untested. In the menu, Power selects, and the volume keys do nothing: a run on 2026-12-07 found
-   U-Boot reads both as held down all the time. Their pins, PM8150 GPIO 6 and 7, read low whether
-   pressed or not, also with U-Boot's fuller PMIC GPIO driver pulling them up and their interrupt
-   type and polarity set as Linux sets them. The cause is not found. Boot images from memory after
-   `adb reboot bootloader`: in that run, `fastboot boot` failed twice when fastboot had been entered
-   from power-off by holding Volume Up, Volume Down and Power, and the phone fell back to LineageOS
-   on its usual slot, `_a`.
+   untested. In the menu, the volume keys move the highlight and Power selects, with U-Boot patches
+   0001 and 0002 (`build/u-boot/patches/`; seen on a KB2005 on 2026-12-07). Without them, U-Boot
+   read both volume keys as held down all the time. Their pins, PM8150 GPIO 6 and 7, read low
+   whether pressed or not: U-Boot's generic PMIC GPIO driver turns their pull-up off, and with 0001
+   alone, `qcom_spmi_gpio` left them on supply VIN0, because writing a pin's mode register resets
+   its supply select. Boot images from memory after `adb reboot bootloader`: in that run, `fastboot
+   boot` failed twice when fastboot had been entered from power-off by holding Volume Up, Volume
+   Down and Power, and the phone fell back to LineageOS on its usual slot, `_a`.
 2. **The menu boots Linux and LineageOS on the 8T.** First public release.
    The plan puts osier in the active slot's `recovery` partition, so a normal power-on still starts
    Android and restarting into recovery opens the menu. U-Boot has run only with the `dtbo` partition
