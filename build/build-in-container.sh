@@ -333,6 +333,19 @@ for part in kernel ramdisk fdt; do
 	index=$((index + 1))
 done
 
+# ABL loads the ramdisk section (this FIT) at the top of the region it reserves for
+# the kernel, the device tree in the 2 MiB below it, and U-Boot from the bottom; in
+# Qualcomm's SM8250 ABL that region is 86 MiB unless the firmware reports another
+# size (RamdiskEndAddress, QcomModulePkg.dec; BootLinux.c, UpdateBootParams). The
+# recovery_dtbo is read into a buffer of its own. Owners porting Linux to the 8 Pro
+# report OnePlus's ABL refusing images over about 43 MiB, so the FIT stays under
+# 40 MiB, which leaves U-Boot and the device tree room either way.
+max_fit_size=$((40 * 1024 * 1024))
+if [ "$(wc -c < "$fit/linux-shell.itb")" -gt "$max_fit_size" ]; then
+	echo "the FIT is $(wc -c < "$fit/linux-shell.itb") bytes, over $max_fit_size" >&2
+	exit 1
+fi
+
 # Pin the FIT in U-Boot's environment, so "Linux shell" boots only this FIT: the
 # entry runs hash -v on the ramdisk section against these before bootm. U-Boot
 # is built again with them; only the environment changes.
