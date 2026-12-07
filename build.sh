@@ -15,18 +15,22 @@ case $1 in '' | *[!a-z0-9-]*) usage ;; esac
 [ -f "devices/$1/device.env" ] || usage
 engine=${CONTAINER_ENGINE:-docker}
 
-# The container may write only cache/ and out/. A symlink there would let it write
-# wherever the link points, so both must be real directories.
-for d in cache out; do
+# The container may write only cache/ and out/, and this script deletes only inside
+# out/<device>/. A symlink at any of them would send writes or deletes wherever it
+# points, so each must be a real directory or not exist yet.
+for d in cache out "out/$1"; do
 	if [ -L "$d" ]; then
 		echo "$d is a symlink; make it a real directory" >&2
 		exit 1
 	fi
-	mkdir -p "$d"
 done
 
-# A failed container build must not leave an older image looking current either.
-rm -f "out/$1/u-boot-$1.img" "out/$1/SHA256SUMS" "out/$1/BUILDINFO"
+# Remove this device's image and records before anything else can fail, so a failed
+# run never leaves an older image looking current.
+if [ -d "out/$1" ]; then
+	rm -f "out/$1/u-boot-$1.img" "out/$1/SHA256SUMS" "out/$1/BUILDINFO"
+fi
+mkdir -p cache out
 "$engine" build -q -t osier-build -f build/Containerfile build >/dev/null
 # Run as the calling user, so files in cache/ and out/ stay theirs. Rootless Podman
 # already maps the caller to the container's root; keep-id maps them to their own UID
