@@ -79,10 +79,13 @@ done < "$list"
 [ $seen_sh = yes ] || fail "no /bin/sh, so no console could start a shell"
 
 # 2. /init mounts through one call, from a table of kernel filesystems.
-calls=$(grep -o 'mount(' "$init" | wc -l | tr -d ' ')
-[ "$calls" = 1 ] || fail "init.c calls mount( $calls times, expected once"
+# Outside #include lines the word mount appears once, however it is spaced or
+# split: the table's call. Comments and messages in init.c avoid the bare word.
+calls=$(grep -v '^#include' "$init" | grep -oE '(^|[^A-Za-z0-9_])mount([^A-Za-z0-9_]|$)' | wc -l | tr -d ' ')
+[ "$calls" = 1 ] || fail "init.c names mount $calls times, expected once"
 grep -q 'mount(mounts\[i\]\.source' "$init" || fail "init.c's mount call is not the table's"
-for word in umount pivot_root chroot mknod 'syscall(' BLK '/dev/sd' '/dev/block' '/dev/mmc'; do
+for word in umount pivot_root chroot mknod syscall SYS_ __NR_ fsopen fsmount fsconfig \
+	move_mount open_tree BLK '/dev/sd' '/dev/block' '/dev/mmc'; do
 	if grep -qF "$word" "$init"; then
 		fail "init.c contains $word"
 	fi

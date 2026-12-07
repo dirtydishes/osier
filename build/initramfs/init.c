@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * osier's /init for the Linux shell: mount the kernel's own filesystems, offer a
+ * osier's /init for the Linux shell: set up the kernel's own filesystems, offer a
  * USB serial gadget, and keep a busybox shell running on the screen and on USB.
  *
- * It mounts nothing from the phone's storage. Every mount is in the table below,
- * and build/initramfs/check.sh fails the build if the table names any type but
- * proc, sysfs, devtmpfs or configfs, or if anything else here mounts.
- * The shell has no mount applet, so this is the only code that mounts.
+ * It mounts nothing from the phone's storage. Each filesystem it mounts is in the
+ * table below, and build/initramfs/check.sh fails the build if that table changes
+ * or if anything else here mounts. busybox here has no applet that mounts, so this
+ * is the only code that does.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -65,7 +65,7 @@ static void mount_all(void)
 		mkdir(mounts[i].target, 0755);
 		if (mount(mounts[i].source, mounts[i].target, mounts[i].type,
 			  MS_NOSUID | MS_NOEXEC, NULL) && errno != EBUSY)
-			say("mount %s on %s: %s", mounts[i].type,
+			say("mounting %s on %s: %s", mounts[i].type,
 			    mounts[i].target, strerror(errno));
 	}
 }
