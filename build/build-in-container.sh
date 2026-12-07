@@ -415,6 +415,53 @@ if ls "$devdir"/recovery-dtbo/*.dts >/dev/null 2>&1; then
 			fi
 		done
 	done
+	# Then apply each overlay to the device tree with ABL's own libufdt, as ABL does in
+	# recovery mode. Only that library is fetched: a shallow clone without file contents,
+	# whose LibUfdt files are fetched once, before the clone goes into the cache.
+	. /src/build/ufdt/abl.env
+	abl_git=/cache/abl-$ABL_REF.git
+	if [ ! -d "$abl_git" ]; then
+		tmp=$(mktemp -d "$abl_git.tmp.XXXXXX")
+		git clone -q --bare --depth 1 --filter=blob:none --branch "$ABL_REF" "$ABL_URL" "$tmp"
+		git -C "$tmp" archive -o "$work/abl-ufdt.tar" "$ABL_REF" EmbeddedPkg/Library/LibUfdt
+		mv -T "$tmp" "$abl_git" 2>/dev/null || rm -rf "$tmp"
+	fi
+	check_commit "$abl_git" "$ABL_REF" "$ABL_COMMIT"
+	ufdt=$work/abl/EmbeddedPkg/Library/LibUfdt
+	extract "$abl_git" "$ABL_REF" "$work/abl" EmbeddedPkg/Library/LibUfdt
+	libfdt=$uboot/scripts/dtc/libfdt
+	gcc -O1 -w -include /src/build/ufdt/shim.h -I"$libfdt" -I"$ufdt" -I"$ufdt/include" \
+		-I"$ufdt/sysdeps/include" -o "$work/ufdt-apply" /src/build/ufdt/apply.c \
+		"$ufdt/ufdt_convert.c" "$ufdt/ufdt_node.c" "$ufdt/ufdt_node_dict.c" \
+		"$ufdt/ufdt_overlay.c" "$ufdt/sysdeps/libufdt_sysdeps_posix.c" \
+		"$libfdt/fdt.c" "$libfdt/fdt_ro.c" "$libfdt/fdt_rw.c" "$libfdt/fdt_wip.c" \
+		"$libfdt/fdt_sw.c" "$libfdt/fdt_strerror.c" "$libfdt/fdt_addresses.c"
+	# Each overlay must apply, leave the device tree's model and compatible as they were,
+	# and leave its marker (osier,recovery-dtbo = "applied"), which the base tree lacks.
+	marker='osier,recovery-dtbo = "applied";'
+	dtc -q -I dtb -O dts -o "$work/base.dts" "$dtb"
+	if grep -qF "$marker" "$work/base.dts"; then
+		echo "the device tree already has $marker" >&2
+		exit 1
+	fi
+	for o in "$work"/recovery-dtbo/*.dtbo; do
+		merged=$work/merged-$(basename "$o" .dtbo).dtb
+		if ! "$work/ufdt-apply" "$dtb" "$o" "$merged"; then
+			echo "$(basename "$o"): ABL's libufdt refuses it" >&2
+			exit 1
+		fi
+		if [ "$(fdtget "$merged" / model)" != "$model" ] ||
+			[ "$(fdtget "$merged" / compatible)" != "$compatible" ]; then
+			echo "$(basename "$o"): applied, it changes the model or compatible" >&2
+			exit 1
+		fi
+		dtc -q -I dtb -O dts -o "$merged.dts" "$merged"
+		if ! grep -qF "$marker" "$merged.dts"; then
+			echo "$(basename "$o"): applied, but the merged tree lacks $marker" >&2
+			exit 1
+		fi
+		echo "recovery overlay $(basename "$o"): ABL's libufdt applies it"
+	done
 	python3 -I /src/build/mkdtboimg.py "$work/recovery-dtbo.img" "$work"/recovery-dtbo/*.dtbo
 	recovery_img=u-boot-$device-recovery.img
 	mkbootimg \
@@ -473,6 +520,10 @@ for f in "$devdir"/linux-patches/[0-9]*; do
 	echo "patch=$(basename "$f") $sum" >> BUILDINFO
 done
 cat "$work/u-boot-patches.sum" >> BUILDINFO
+# ABL's libufdt, when the build checked recovery overlays with it.
+if [ -n "$recovery_img" ]; then
+	echo "abl-libufdt=$ABL_REF $ABL_COMMIT" >> BUILDINFO
+fi
 # One line per recovery overlay source, when the device has any.
 for f in "$devdir"/recovery-dtbo/*.dts; do
 	[ -f "$f" ] || continue
