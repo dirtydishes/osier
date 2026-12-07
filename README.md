@@ -103,9 +103,11 @@ address on; U-Boot saves it as `prevbl_initrd_start_addr`, and the entry runs `b
   busybox, the allowed applets and `/dev/console`; if `/init`'s source or object code mounts
   anything but proc, sysfs, devtmpfs and configfs, or calls a function not on its list; or if a
   packed program names a disk device. `build/u-boot/check-env.sh` reads the environment U-Boot
-  builds and fails unless the menu opens with no timeout and shows again after each entry, its two
-  pages and every command they run are exactly the ones it holds, no path leaves a prompt for good,
-  and Linux boots only from the first page with exactly the command line and FIT pin it holds. The build also fails if the kernel config allows modules, kexec,
+  builds and fails unless the menu opens with no timeout and shows again after each entry, nothing
+  runs before it, its two pages, every command they run and the console devices are exactly the
+  ones it holds, no path leaves a prompt for good, and Linux boots only from the first page with
+  exactly the command line and FIT pin it holds. The build also fails if the kernel config allows
+  modules, kexec,
   `/dev/mem`, a UFS or MMC driver or a built-in command line, if the FIT lacks a matching SHA-256
   for any part, if the FIT outgrows 40 MiB (ABL loads it into a fixed region with U-Boot and the
   device tree), or if either image outgrows 96 MiB, the size of the 8T's `boot` partition.
@@ -118,16 +120,21 @@ entry's `qcom,board-id`, `oplus,dtsi_no` and `oplus,pcb_range`. In recovery mode
 entry it picks into the device tree before it starts U-Boot, and goes back to fastboot if that
 fails. The build checks each overlay with ABL's own overlay code: it fetches `LibUfdt` from
 Qualcomm's SM8250 ABL (`build/ufdt/abl.env`), builds it for the build host, and applies each
-overlay to the image's device tree as ABL does; each must apply, keep the tree's `model` and
-`compatible`, and leave its marker (`osier,recovery-dtbo = "applied"` under `/soc@0`). It also
-checks the two images hold the same U-Boot, device tree and FIT. Use the boot image for
+overlay to the image's device tree as ABL does. The overlays must carry exactly the ids
+`device.env` pins (`RECOVERY_DTBO_IDS`), in table order, and each must have one shape: osier's
+`model` and `compatible`, the three ids, and one fragment that adds the marker
+`osier,recovery-dtbo = "applied"` under `/soc@0`. Applied, each must give exactly the device tree
+plus its ids and that marker, within the 2 MiB and one page ABL leaves for the merged tree. The
+build also checks the two images have the same header, U-Boot, device tree and FIT, apart from the
+`recovery_dtbo`. Use the boot image for
 `fastboot boot`: ABL boots an image sent that way as a boot image, so it ignores the
 `recovery_dtbo` and merges the active slot's `dtbo` partition.
 
 The image boots straight to U-Boot's menu. On its own it never writes the phone's storage and
 starts nothing found on it: UEFI variables stay in memory, capsule updates are off, fastboot can't
-run U-Boot commands, and the menu has no USB mass storage or fastboot entry and boots nothing from
-the phone (`build/u-boot/`). Its one boot entry, "Linux shell", starts only the kernel packed in the
+run U-Boot commands, U-Boot doesn't start UFS (that writes device settings; `scsi scan` at the
+serial console still does), and the menu has no USB mass storage or fastboot entry and boots
+nothing from the phone (`build/u-boot/`). Its one boot entry, "Linux shell", starts only the kernel packed in the
 image, only when picked, and that Linux mounts none of the phone's storage.
 
 The menu works with the phone's keys alone: Volume Up and Down move, Power picks. Its first page
@@ -143,9 +150,11 @@ is for someone holding the phone:
   console)", "Board info", "Dump environment", "Dump clocks" and "Dump bootargs".
 
 Every entry that returns shows the menu again, so the phone never sits at U-Boot's prompt, where
-its keys can't type (they send only Enter and the arrow keys). "U-Boot shell" opens that prompt only
-once the serial console is on, and the prompt goes back to the menu after 60 seconds without a
-command; at the console, `setenv bootretry -1` keeps it. U-Boot always lists an "Exit" entry last;
+its keys can't type (they send only Enter and the arrow keys). "Enable serial console gadget" waits
+up to 20 seconds for a computer on USB (U-Boot patch 0003; U-Boot alone waits for ever), then says
+whether one answered. "U-Boot shell" opens the prompt only once that console really started, and
+the prompt goes back to the menu after 60 seconds without a command; at the console, `setenv
+bootretry -1` keeps it. No key held at start runs anything before the menu. U-Boot always lists an "Exit" entry last;
 here it shows the menu again. Nothing in the menu picks by itself, times out into an OS or
 remembers a choice: remembering would mean writing to the phone. The pages live in U-Boot's
 environment in memory only (`build/u-boot/osier-phone.env`).
