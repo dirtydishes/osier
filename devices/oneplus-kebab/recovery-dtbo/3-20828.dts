@@ -3,7 +3,8 @@
 // U-Boot. Its overlay code (libufdt) refuses an overlay without a /__fixups__ node, so
 // this one references &soc, which osier's device tree lists in /__symbols__. OnePlus's
 // ABL picks the entry by qcom,board-id, oplus,dtsi_no and oplus,pcb_range, copied from
-// LineageOS's kebab recovery_dtbo, one file per entry, in its order. ABL copies root
+// LineageOS's kebab recovery_dtbo, one file per entry, in its order; it also wants
+// oplus,dtsi_no in the device tree itself (Linux patch 0004). ABL copies root
 // properties the device tree already has, so model and compatible are osier's own; the
 // build checks they match.
 /dts-v1/;
