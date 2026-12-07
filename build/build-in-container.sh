@@ -189,14 +189,18 @@ $kmake mod2noconfig </dev/null >/dev/null
 $kmake olddefconfig </dev/null >/dev/null
 # Then shut the doors a root shell could use to reach hardware the kernel has no
 # driver for: /dev/mem and /dev/port (raw device registers, the UFS controller's
-# among them) and module loading. MODULES goes off only now, once no driver is
-# left as a module: switched off earlier, kconfig would build every module in.
+# among them), module loading, and kexec, which would start another kernel with
+# whatever drivers it likes (busybox's sed -i can write any file, executable
+# included). Hibernation goes too: it writes memory to a disk. MODULES goes off
+# only now, once no driver is left as a module: switched off earlier, kconfig
+# would build every module in.
 if grep -q '=m$' "$kbuild/.config"; then
 	echo "kernel config still has modules:" >&2
 	grep '=m$' "$kbuild/.config" >&2
 	exit 1
 fi
-"$linux/scripts/config" --file "$kbuild/.config" -d MODULES -d DEVMEM -d DEVPORT
+"$linux/scripts/config" --file "$kbuild/.config" -d MODULES -d DEVMEM -d DEVPORT \
+	-d KEXEC -d KEXEC_FILE -d CRASH_DUMP -d HIBERNATION
 $kmake olddefconfig </dev/null >/dev/null
 check_config "$kbuild/.config" /src/build/linux/osier.config "$devdir/linux.config"
 # Listed here, not read from a fragment, so an edited fragment can't drop them.
@@ -204,6 +208,9 @@ for line in \
 	'# CONFIG_MODULES is not set' \
 	'# CONFIG_DEVMEM is not set' \
 	'# CONFIG_DEVPORT is not set' \
+	'# CONFIG_KEXEC is not set' \
+	'# CONFIG_KEXEC_FILE is not set' \
+	'# CONFIG_HIBERNATION is not set' \
 	'# CONFIG_SCSI_UFSHCD is not set' \
 	'# CONFIG_MMC is not set' \
 	'CONFIG_BLK_DEV_INITRD=y'

@@ -81,8 +81,9 @@ address on; U-Boot saves it as `prevbl_initrd_start_addr`, and the entry runs `b
   module, then `build/linux/osier.config` (display console, USB gadget, initramfs, and no UFS or
   MMC drivers, since Linux's UFS driver writes device settings as it starts) and the device's
   `linux.config` (for the 8T: SM8250 display clocks, USB, watchdog). Only `Image` is built. Last,
-  the build turns off module loading, `/dev/mem` and `/dev/port`, so a root shell can't load a
-  driver or reach device registers the kernel has none for.
+  the build turns off module loading, kexec, hibernation, `/dev/mem` and `/dev/port`, so a root
+  shell can't load a driver, start another kernel, or reach device registers the kernel has none
+  for.
 - **Display:** simpledrm takes over the framebuffer the bootloader lit, and fbcon shows the shell
   on it in a 16×32 font.
 - **USB:** the shell also runs on a CDC ACM serial gadget, which macOS and Linux hosts use with no
