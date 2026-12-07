@@ -85,9 +85,11 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    slot active with its `dtbo` erased. The menu showed on screen, the serial console worked over
    USB, and `scsi scan` and `part list` read all six UFS LUNs (121 partitions, none of the EFI
    system type). On the slot with the stock `dtbo`, board-id `<8 0>` stayed in fastboot, and
-   `<0x10008 0>` dropped USB and was back in fastboot about 10 seconds later. Whether ABL objects to
-   the board-id or to a `dtbo` with no matching entry, and whether the stock `dtbo` caused that
-   reset, is untested; booting `<8 0>` with `dtbo` erased would tell.
+   `<0x10008 0>` dropped USB and was back in fastboot about 10 seconds later. A second run the same
+   day booted `<8 0>` with `dtbo` erased, so ABL objects to a `dtbo` with no entry for the device
+   tree's board-id, not to the board-id itself. Whether the stock `dtbo` caused the reset is
+   untested. In the menu, Power selects; the volume keys moved nothing in the second run, and the
+   first run used only Power, so whether they work is unconfirmed.
 2. **The menu boots Linux and LineageOS on the 8T.** First public release.
 3. **The layout and installer**: three or more OSes on one phone.
 4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
