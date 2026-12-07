@@ -116,6 +116,13 @@ fetch_bare https://source.denx.de/u-boot/u-boot.git "$UBOOT_REF" "$uboot_git"
 check_commit "$uboot_git" "$UBOOT_REF" "$UBOOT_COMMIT"
 uboot=$work/u-boot
 extract "$uboot_git" "$UBOOT_REF" "$uboot"
+# osier's U-Boot patches (build/u-boot/patches/), for every device, in name order.
+# The extracted tree is no git repository, so git apply works as patch does, but
+# applies each file whole or not at all and stops on any line that doesn't match.
+for f in /src/build/u-boot/patches/[0-9]*.patch; do
+	[ -f "$f" ] || continue
+	git -C "$uboot" apply "$f"
+done
 # osier's fragment and environment (build/u-boot/) go where kconfig finds fragments.
 mkdir -p "$uboot/board/osier"
 cp /src/build/u-boot/osier.config /src/build/u-boot/osier-phone.env "$uboot/board/osier/"
@@ -174,6 +181,12 @@ for f in "$devdir"/linux-patches/[0-9]*; do
 	sha256sum "$f" > "$work/patch.sum"
 	read -r sum _ < "$work/patch.sum"
 	echo "patch=$(basename "$f") $sum" >> BUILDINFO
+done
+for f in /src/build/u-boot/patches/[0-9]*.patch; do
+	[ -f "$f" ] || continue
+	sha256sum "$f" > "$work/patch.sum"
+	read -r sum _ < "$work/patch.sum"
+	echo "u-boot-patch=$(basename "$f") $sum" >> BUILDINFO
 done
 
 # Publish each file through a temporary file only this build can have created
