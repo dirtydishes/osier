@@ -10,7 +10,13 @@ devdir=/src/devices/$device
 . "$devdir/device.env"
 
 out=/out/$device
+img=u-boot-$device.img
+dtb_name=$(basename "$DTS").dtb
 mkdir -p "$out"
+# Remove only this build's own outputs, and first, so a failed run never leaves an
+# older image looking current. Everything is built in a staging folder inside the
+# container and renamed into out/ once complete.
+rm -f "$out/$img" "$out/$dtb_name" "$out/SHA256SUMS" "$out/BUILDINFO" "$out/u-boot-nodtb.bin.gz"
 jobs=$(nproc)
 export GIT_AUTHOR_NAME=osier GIT_AUTHOR_EMAIL=build@osier.invalid
 export GIT_COMMITTER_NAME=osier GIT_COMMITTER_EMAIL=build@osier.invalid
@@ -20,6 +26,8 @@ export SOURCE_DATE_EPOCH=0
 # ever added to. Each build extracts what it needs into its own folder inside the
 # container: case-sensitive, and private to this build.
 work=$(mktemp -d)
+stage=$work/stage
+mkdir -p "$stage"
 git config --global --add safe.directory '*'
 
 # fetch_bare <url> <ref> <cache dir>: clone once; a concurrent build that loses the race
@@ -56,8 +64,7 @@ if ls "$devdir"/linux-patches/[0-9]* >/dev/null 2>&1; then
 	git -C "$linux" am -q "$devdir"/linux-patches/[0-9]*
 fi
 
-dtb=$out/$(basename "$DTS").dtb
-rm -f "$dtb" "$out"/*.img "$out/SHA256SUMS" "$out/BUILDINFO"
+dtb=$stage/$dtb_name
 # Two steps, not a pipe: sh has no pipefail, so a failed cpp would go unnoticed.
 cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
 	-I "$linux/include" -I "$linux/arch/arm64/boot/dts" -I "$linux/scripts/dtc/include-prefixes" \
@@ -82,22 +89,29 @@ make -s -C "$uboot" O="$build" olddefconfig >/dev/null
 make -s -C "$uboot" O="$build" -j"$jobs"
 
 # 3. Boot image: gzipped U-Boot as the kernel, the device tree beside it.
-gzip -n -9 -c "$build/u-boot-nodtb.bin" > "$out/u-boot-nodtb.bin.gz"
-img=$out/u-boot-$device.img
+gzip -n -9 -c "$build/u-boot-nodtb.bin" > "$work/u-boot-nodtb.bin.gz"
 mkbootimg \
 	--header_version "$BOOTIMG_HEADER_VERSION" --pagesize "$BOOTIMG_PAGESIZE" \
 	--base "$BOOTIMG_BASE" --kernel_offset "$BOOTIMG_KERNEL_OFFSET" \
 	--dtb_offset "$BOOTIMG_DTB_OFFSET" \
 	--os_version "$BOOTIMG_OS_VERSION" --os_patch_level "$BOOTIMG_OS_PATCH_LEVEL" \
-	--kernel "$out/u-boot-nodtb.bin.gz" --dtb "$dtb" --output "$img"
+	--kernel "$work/u-boot-nodtb.bin.gz" --dtb "$dtb" --output "$stage/$img"
 
-cd "$out"
-sha256sum "$(basename "$img")" "$(basename "$dtb")" > SHA256SUMS
+cd "$stage"
+sha256sum "$img" "$dtb_name" > SHA256SUMS
 {
 	echo "device=$device"
 	echo "linux=$LINUX_REF $(git -C "$linux_git" rev-parse "$LINUX_REF^{commit}")"
 	echo "linux-patches=$(cat "$devdir"/linux-patches/*.patch | sha256sum | cut -d' ' -f1)"
 	echo "u-boot=$UBOOT_REF $(git -C "$uboot_git" rev-parse "$UBOOT_REF^{commit}")"
 } > BUILDINFO
+
+# Copy each file under a hidden name, then rename it, so out/ only ever holds whole
+# files under their final names. The image goes last.
+for f in BUILDINFO "$dtb_name" SHA256SUMS "$img"; do
+	cp "$f" "$out/.$f.partial"
+	mv -f "$out/.$f.partial" "$out/$f"
+done
 cat SHA256SUMS BUILDINFO
+cd /
 rm -rf "$work"
