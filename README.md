@@ -97,7 +97,8 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    own `recovery_dtbo` rather than the `dtbo` partition. First try, on a KB2005 on 2026-12-07: osier's
    image repacked with a `recovery_dtbo` of one overlay (the device tree's `qcom,msm-id` and
    `qcom,board-id`, no fragments), flashed to `recovery_a`. ABL went straight back to fastboot,
-   though the same route started LineageOS's recovery. Untested causes: ABL accepts no overlay in that
+   both through `fastboot reboot-recovery` and through the bootloader's Recovery item; with
+   LineageOS's recovery back in place, `fastboot reboot-recovery` started it. Untested causes: ABL accepts no overlay in that
    table (LineageOS's carry no `qcom,msm-id` and have fragments), ABL wants a ramdisk in a recovery
    image, or it ignores `recovery_dtbo`. Until one works, osier builds no recovery image.
 3. **The layout and installer**: three or more OSes on one phone.
