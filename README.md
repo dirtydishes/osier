@@ -46,19 +46,21 @@ bootloader can't be unlocked.
 
 ## Build
 
-Needs Docker (or Podman, with `CONTAINER_ENGINE=podman`) and about 400 MB of disk for the source
-cache.
+Needs Docker (or Podman, with `CONTAINER_ENGINE=podman`), about 400 MB of disk for the source
+cache, plus temporary space inside the container for a Linux kernel build.
 
 ```sh
 ./build.sh oneplus-kebab
 ```
 
 The script builds a pinned Debian container (base image by digest, packages from a fixed
-snapshot.debian.org date), keeps Linux and U-Boot as shallow bare repositories in `cache/`, and
-writes `out/oneplus-kebab/`:
+snapshot.debian.org date), keeps Linux and U-Boot as shallow bare repositories in `cache/` beside
+busybox's release tarball (checked against its SHA-256), and writes `out/oneplus-kebab/`:
 
-- `u-boot-oneplus-kebab.img`: U-Boot as an Android boot image, for `fastboot boot`.
+- `u-boot-oneplus-kebab.img`: U-Boot as an Android boot image, for `fastboot boot`, with the
+  Linux shell in its ramdisk section.
 - `sm8250-oneplus-kebab.dtb`: the device tree inside it.
+- `linux-oneplus-kebab.config`: the Linux kernel's configuration.
 - `SHA256SUMS` and `BUILDINFO`: checksums, and the sources, patches and toolchain used.
 
 The same commit gives the same bytes on arm64 and amd64 hosts. Files appear in `out/` only when a
@@ -67,9 +69,36 @@ boot image layout, and `linux-patches/` for device-tree patches not yet in Linux
 order with `git am`. U-Boot patches not yet in U-Boot sit in `build/u-boot/patches/` and apply to
 every device's build, in name order with `git apply`. `BUILDINFO` lists every patch with its SHA-256.
 
+### The Linux shell
+
+The menu's "Linux shell" entry boots mainline Linux, the release `device.env` pins, with a busybox
+shell in RAM. The boot image's ramdisk section holds one FIT image (`build/linux/linux-shell.its`):
+the gzipped kernel, the initramfs and the same device tree U-Boot runs on, each with a SHA-256
+that U-Boot's `bootm` checks before starting it. ABL loads the ramdisk section and passes its
+address on; U-Boot saves it as `prevbl_initrd_start_addr`, and the entry runs `bootm` on it.
+
+- **Kernel:** arm64 `defconfig`, then `mod2noconfig` to turn off every driver it builds as a
+  module, then `build/linux/osier.config` (display console, USB gadget, initramfs, and no UFS or
+  MMC drivers, since Linux's UFS driver writes device settings as it starts) and the device's
+  `linux.config` (for the 8T: SM8250 display clocks, USB, watchdog). Only `Image` is built.
+- **Display:** simpledrm takes over the framebuffer the bootloader lit, and fbcon shows the shell
+  on it in a 16×32 font.
+- **USB:** the shell also runs on a CDC ACM serial gadget, which macOS and Linux hosts use with no
+  extra driver (`/dev/cu.usbmodem*` on a Mac, `/dev/ttyACM*` on Linux).
+- **Initramfs** (`build/initramfs/`): a static `/init` in C that mounts proc, sysfs, devtmpfs and
+  configfs, sets up the gadget, and keeps a shell running on the screen and on USB; and busybox
+  with reading applets only, plus `poweroff` and `reboot`. It has no `mount`, `dd`, `mknod`, disk
+  or module tools.
+- **Checks:** `build/initramfs/check.sh` fails the build if the initramfs holds anything but `/init`,
+  busybox, the allowed applets and `/dev/console`; if `/init` mounts any other filesystem type; if
+  a packed program names a disk device; or if the menu passes Linux `root=`, `init=` or `rw`. The
+  build also fails if the boot image outgrows 96 MiB, the size of the 8T's `boot` partition.
+
 The image boots straight to U-Boot's menu. On its own it never writes the phone's storage and
 starts nothing found on it: UEFI variables stay in memory, capsule updates are off, fastboot can't
-run U-Boot commands, and the menu has no boot, USB mass storage or fastboot entry (`build/u-boot/`).
+run U-Boot commands, and the menu has no USB mass storage or fastboot entry and boots nothing from
+the phone (`build/u-boot/`). Its one boot entry, "Linux shell", starts only the kernel packed in the
+image, only when picked, and that Linux mounts none of the phone's storage.
 Commands typed at U-Boot's serial console can still write, as they can in any U-Boot. Only someone
 with the phone plugged into a computer can reach that console, and with the bootloader unlocked
 fastboot already lets them erase anything. Osier's rule is that nothing changes unless a person asks
