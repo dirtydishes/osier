@@ -1,0 +1,26 @@
+// One entry of osier's recovery_dtbo for the OnePlus 8T: OnePlus project 20828.
+// ABL merges the recovery image's recovery_dtbo into its device tree before it starts
+// U-Boot. Its overlay code (libufdt) refuses an overlay without a /__fixups__ node, so
+// this one references &soc, which osier's device tree lists in /__symbols__. OnePlus's
+// ABL picks the entry by qcom,board-id, oplus,dtsi_no and oplus,pcb_range, copied from
+// LineageOS's kebab recovery_dtbo, one file per entry, in its order. ABL copies root
+// properties the device tree already has, so model and compatible are osier's own; the
+// build checks they match.
+/dts-v1/;
+/plugin/;
+
+/ {
+	model = "OnePlus 8T";
+	compatible = "oneplus,kebab", "qcom,sm8250";
+	qcom,board-id = <0x10008 0x0>;
+	oplus,dtsi_no = <0x515c>;
+	oplus,pcb_range = <0x0 0x38>;
+
+	fragment@0 {
+		target = <&soc>;
+		__overlay__ {
+			// Changes nothing U-Boot reads; shows the overlay was applied.
+			osier,recovery-dtbo = "applied";
+		};
+	};
+};

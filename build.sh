@@ -1,7 +1,8 @@
 #!/bin/sh
 # Build a U-Boot boot image for a device in a container.
 # Usage: ./build.sh <device>        e.g. ./build.sh oneplus-kebab
-# Output: out/<device>/u-boot-<device>.img, its device tree, SHA256SUMS and BUILDINFO.
+# Output: out/<device>/u-boot-<device>.img, its device tree, SHA256SUMS and BUILDINFO,
+# and u-boot-<device>-recovery.img for devices with a recovery-dtbo/ folder.
 set -eu
 cd "$(dirname "$0")"
 
@@ -28,7 +29,8 @@ done
 # Remove this device's image and records before anything else can fail, so a failed
 # run never leaves an older image looking current.
 if [ -d "out/$1" ]; then
-	rm -f "out/$1/u-boot-$1.img" "out/$1/SHA256SUMS" "out/$1/BUILDINFO"
+	rm -f "out/$1/u-boot-$1.img" "out/$1/u-boot-$1-recovery.img" "out/$1/SHA256SUMS" \
+		"out/$1/BUILDINFO"
 fi
 mkdir -p cache out
 "$engine" build -q -t osier-build -f build/Containerfile build >/dev/null
