@@ -44,6 +44,25 @@ bootloader can't be unlocked.
 - Not a Linux port: it relies on device trees that Linux already has, or that are on their way there.
 - Not a bootloader replacement: ABL still runs first, and fastboot stays as the way back.
 
+## Build
+
+Needs Docker (or Podman, with `CONTAINER_ENGINE=podman`) and a few GB of disk for the source cache.
+
+```sh
+./build.sh oneplus-kebab
+```
+
+The script builds a Debian container, downloads Linux and U-Boot into `cache/`, and writes
+`out/oneplus-kebab/`:
+
+- `u-boot-oneplus-kebab.img`: U-Boot as an Android boot image, for `fastboot boot`.
+- `sm8250-oneplus-kebab.dtb`: the device tree inside it.
+- `SHA256SUMS` and `BUILDINFO`: checksums, and the Linux and U-Boot commits used.
+
+Two builds of the same commit give identical images. Each device lives in `devices/<name>/`: a
+`device.env` with its pinned versions and boot image layout, and `linux-patches/` for device-tree
+patches not yet in Linux. Nothing here has run on a phone yet; the first test is milestone 1 below.
+
 ## Milestones
 
 1. **U-Boot runs from memory on the 8T.** `fastboot boot u-boot.img` with the kebab device tree;
