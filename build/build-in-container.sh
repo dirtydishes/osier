@@ -371,13 +371,18 @@ sys.stdout.write(raw.replace(b"\0", b"\n").decode())' \
 # 7. Boot image: gzipped U-Boot as the kernel, the device tree beside it, and the
 # FIT as the ramdisk.
 gzip -n -9 -c "$build/u-boot-nodtb.bin" > "$work/u-boot-nodtb.bin.gz"
-mkbootimg \
-	--header_version "$BOOTIMG_HEADER_VERSION" --pagesize "$BOOTIMG_PAGESIZE" \
-	--base "$BOOTIMG_BASE" --kernel_offset "$BOOTIMG_KERNEL_OFFSET" \
-	--dtb_offset "$BOOTIMG_DTB_OFFSET" \
-	--os_version "$BOOTIMG_OS_VERSION" --os_patch_level "$BOOTIMG_OS_PATCH_LEVEL" \
-	--kernel "$work/u-boot-nodtb.bin.gz" --dtb "$dtb" \
-	--ramdisk "$fit/linux-shell.itb" --output "$stage/$img"
+# mkimg <arguments>: mkbootimg with everything the boot and recovery images share, so
+# the two can differ only in what each call adds.
+mkimg() {
+	mkbootimg \
+		--header_version "$BOOTIMG_HEADER_VERSION" --pagesize "$BOOTIMG_PAGESIZE" \
+		--base "$BOOTIMG_BASE" --kernel_offset "$BOOTIMG_KERNEL_OFFSET" \
+		--dtb_offset "$BOOTIMG_DTB_OFFSET" \
+		--os_version "$BOOTIMG_OS_VERSION" --os_patch_level "$BOOTIMG_OS_PATCH_LEVEL" \
+		--kernel "$work/u-boot-nodtb.bin.gz" --dtb "$dtb" \
+		--ramdisk "$fit/linux-shell.itb" "$@"
+}
+mkimg --output "$stage/$img"
 size=$(wc -c < "$stage/$img")
 if [ "$size" -gt "$max_image_size" ]; then
 	echo "$img is $size bytes, over the $max_image_size of a boot partition" >&2
@@ -515,23 +520,27 @@ print(struct.unpack(">I", open(sys.argv[1], "rb").read()[4:8])[0])' "$merged")
 	done
 	python3 -I /src/build/mkdtboimg.py "$work/recovery-dtbo.img" "$work"/recovery-dtbo/*.dtbo
 	recovery_img=u-boot-$device-recovery.img
-	mkbootimg \
-		--header_version "$BOOTIMG_HEADER_VERSION" --pagesize "$BOOTIMG_PAGESIZE" \
-		--base "$BOOTIMG_BASE" --kernel_offset "$BOOTIMG_KERNEL_OFFSET" \
-		--dtb_offset "$BOOTIMG_DTB_OFFSET" \
-		--os_version "$BOOTIMG_OS_VERSION" --os_patch_level "$BOOTIMG_OS_PATCH_LEVEL" \
-		--kernel "$work/u-boot-nodtb.bin.gz" --dtb "$dtb" \
-		--ramdisk "$fit/linux-shell.itb" \
-		--recovery_dtbo "$work/recovery-dtbo.img" --output "$stage/$recovery_img"
+	mkimg --recovery_dtbo "$work/recovery-dtbo.img" --output "$stage/$recovery_img"
 	size=$(wc -c < "$stage/$recovery_img")
 	if [ "$size" -gt "$max_image_size" ]; then
 		echo "$recovery_img is $size bytes, over the $max_image_size of a recovery partition" >&2
 		exit 1
 	fi
-	# The two images must differ only by the recovery_dtbo: same U-Boot, device tree
-	# and FIT, so the FIT pin in U-Boot's environment holds for both.
-	unpack_bootimg --boot_img "$stage/$img" --out "$work/unpack-boot" >/dev/null
-	unpack_bootimg --boot_img "$stage/$recovery_img" --out "$work/unpack-recovery" >/dev/null
+	# The two images must differ only by the recovery_dtbo: same header fields, U-Boot,
+	# device tree and FIT, so the FIT pin in U-Boot's environment holds for both. The
+	# header, as unpack_bootimg prints it, may differ only in the recovery_dtbo's size
+	# and offset.
+	unpack_bootimg --boot_img "$stage/$img" --out "$work/unpack-boot" > "$work/header-boot.raw"
+	unpack_bootimg --boot_img "$stage/$recovery_img" --out "$work/unpack-recovery" \
+		> "$work/header-recovery.raw"
+	for h in boot recovery; do
+		grep -v '^recovery dtbo ' "$work/header-$h.raw" > "$work/header-$h.txt"
+	done
+	if ! cmp -s "$work/header-boot.txt" "$work/header-recovery.txt"; then
+		echo "$recovery_img's header differs from $img's beyond the recovery_dtbo:" >&2
+		diff "$work/header-boot.txt" "$work/header-recovery.txt" >&2 || true
+		exit 1
+	fi
 	for part in kernel ramdisk dtb; do
 		cmp -s "$work/unpack-boot/$part" "$work/unpack-recovery/$part" ||
 			{ echo "$recovery_img: $part differs from $img's" >&2; exit 1; }
