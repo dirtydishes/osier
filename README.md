@@ -60,7 +60,7 @@ busybox's release tarball (checked against its SHA-256), and writes `out/oneplus
 - `u-boot-oneplus-kebab.img`: U-Boot as an Android boot image, for `fastboot boot`, with the
   Linux shell in its ramdisk section.
 - `u-boot-oneplus-kebab-recovery.img`: the same image with a `recovery_dtbo`, for the
-  `recovery` partition. Not yet tested on a phone; see milestone 2.
+  `recovery` partition; see milestone 2.
 - `sm8250-oneplus-kebab.dtb`: the device tree inside them.
 - `linux-oneplus-kebab.config`: the Linux kernel's configuration.
 - `SHA256SUMS` and `BUILDINFO`: checksums, and the sources, patches and toolchain used.
@@ -158,7 +158,11 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    fragment-less overlay has none. The build now makes `u-boot-oneplus-kebab-recovery.img`, whose
    four overlays copy the matching properties of LineageOS's (`qcom,board-id`, `oplus,dtsi_no`,
    `oplus,pcb_range`) and each change one property under `&soc`. That libufdt code applies them
-   to osier's device tree. Not yet tried on the phone.
+   to osier's device tree. On the KB2005 on 2026-12-07 these overlays alone were refused too;
+   with `oplus,dtsi_no` and `oplus,pcb_range` also in osier's device tree (Linux patch 0004),
+   osier started from `recovery_a`, both through the bootloader's Recovery item and through
+   LineageOS's "Restart, Recovery", and U-Boot read the overlay's marker in its device tree.
+   That restart leaves `misc` alone, so the next power-on starts LineageOS again.
    **Linux: the menu's "Linux shell" booted on a KB2005 on 2026-12-07**, from memory with the other
    slot active and its `dtbo` erased, as in milestone 1. Mainline Linux v7.3 came up with a busybox
    shell on the screen (simpledrm and fbcon) and over USB (`/dev/cu.usbmodemosier1` on a Mac), with
