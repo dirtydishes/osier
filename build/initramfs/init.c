@@ -89,33 +89,29 @@ static int put(const char *path, const char *value)
 	return 0;
 }
 
-/* The first USB device controller, once its driver has probed. */
+/* The first USB device controller, if its driver has probed yet. */
 static int find_udc(char *name, size_t size)
 {
-	for (int tries = 0; tries < 30; tries++) {
-		DIR *d = opendir("/sys/class/udc");
-		struct dirent *e;
+	DIR *d = opendir("/sys/class/udc");
+	struct dirent *e;
+	int ret = -1;
 
-		while (d && (e = readdir(d))) {
-			if (e->d_name[0] == '.')
-				continue;
-			snprintf(name, size, "%s", e->d_name);
-			closedir(d);
-			return 0;
-		}
-		if (d)
-			closedir(d);
-		sleep(1);
+	while (d && (e = readdir(d))) {
+		if (e->d_name[0] == '.')
+			continue;
+		snprintf(name, size, "%s", e->d_name);
+		ret = 0;
+		break;
 	}
-	return -1;
+	if (d)
+		closedir(d);
+	return ret;
 }
 
 /* A CDC ACM gadget, which macOS and Linux hosts drive with no extra software.
- * Returns 0 once it is bound to a controller. */
+ * Returns 0 once it is set up; bind_gadget() then puts it on a controller. */
 static int usb_gadget(void)
 {
-	char udc[256];
-
 	if (mkdir(GADGET, 0755) && errno != EEXIST) {
 		say("no USB gadget support: %s", strerror(errno));
 		return -1;
@@ -136,11 +132,15 @@ static int usb_gadget(void)
 	if (symlink(GADGET "/functions/acm.usb0", GADGET "/configs/c.1/acm.usb0") &&
 	    errno != EEXIST)
 		say("link acm.usb0: %s", strerror(errno));
-	if (find_udc(udc, sizeof(udc))) {
-		say("no USB device controller after 30 s; USB shell off");
-		return -1;
-	}
-	if (put(GADGET "/UDC", udc))
+	return 0;
+}
+
+/* Returns 0 once the gadget is on a USB device controller. */
+static int bind_gadget(void)
+{
+	char udc[256];
+
+	if (find_udc(udc, sizeof(udc)) || put(GADGET "/UDC", udc))
 		return -1;
 	say("USB serial shell on %s", udc);
 	return 0;
@@ -217,14 +217,32 @@ int main(void)
 	 * late driver messages don't bury the prompt. dmesg shows them all. */
 	klogctl(8, NULL, 4);
 	say("Linux shell starting");
-	/* The screen first, so a slow or missing USB controller can't hold it. */
 	run_shell(&shells[0]);
-	if (!usb_gadget())
-		run_shell(&shells[1]);
+
+	/* The USB controller's driver may probe late, or never: look for it once
+	 * a second for 30 s, between signals, so poweroff never waits on it. */
+	int usb_waiting = !usb_gadget();
+	time_t usb_deadline = time(NULL) + 30;
 
 	for (;;) {
-		if (sigwait(&set, &sig))
+		if (usb_waiting) {
+			if (!bind_gadget()) {
+				usb_waiting = 0;
+				run_shell(&shells[1]);
+			} else if (time(NULL) >= usb_deadline) {
+				usb_waiting = 0;
+				say("no USB device controller after 30 s; USB shell off");
+			}
+		}
+		if (usb_waiting) {
+			struct timespec second = { 1, 0 };
+
+			sig = sigtimedwait(&set, NULL, &second);
+			if (sig < 0)
+				continue;
+		} else if (sigwait(&set, &sig)) {
 			continue;
+		}
 		if (sig == SIGUSR2 || sig == SIGUSR1)
 			finish(RB_POWER_OFF);
 		if (sig == SIGTERM || sig == SIGINT)
