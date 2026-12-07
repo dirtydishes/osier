@@ -3,7 +3,8 @@
 # in its ramdisk section.
 # Usage: ./build.sh <device>        e.g. ./build.sh oneplus-kebab
 # Output: out/<device>/u-boot-<device>.img, its device tree, the Linux kernel's
-# .config, SHA256SUMS and BUILDINFO.
+# .config, SHA256SUMS and BUILDINFO, and u-boot-<device>-recovery.img for devices
+# with a recovery-dtbo/ folder.
 set -eu
 cd "$(dirname "$0")"
 
@@ -30,8 +31,8 @@ done
 # Remove this device's image and records before anything else can fail, so a failed
 # run never leaves an older image looking current.
 if [ -d "out/$1" ]; then
-	rm -f "out/$1/u-boot-$1.img" "out/$1/SHA256SUMS" "out/$1/BUILDINFO" \
-		"out/$1/linux-$1.config"
+	rm -f "out/$1/u-boot-$1.img" "out/$1/u-boot-$1-recovery.img" "out/$1/SHA256SUMS" \
+		"out/$1/BUILDINFO" "out/$1/linux-$1.config"
 fi
 mkdir -p cache out
 "$engine" build -q -t osier-build -f build/Containerfile build >/dev/null

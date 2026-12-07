@@ -20,8 +20,8 @@ fi
 # run never leaves an older image looking current. build.sh does the same before the
 # container is built. Everything is built in a staging folder inside the container and
 # renamed into out/ once complete.
-rm -f "$out/$img" "$out/SHA256SUMS" "$out/BUILDINFO" "$out/u-boot-nodtb.bin.gz" \
-	"$out/linux-$device.config"
+rm -f "$out/$img" "$out/u-boot-$device-recovery.img" "$out/SHA256SUMS" "$out/BUILDINFO" \
+	"$out/u-boot-nodtb.bin.gz" "$out/linux-$device.config"
 
 . "$devdir/device.env"
 
@@ -372,8 +372,51 @@ if [ "$size" -gt "$max_image_size" ]; then
 fi
 echo "boot image: $size bytes (FIT $(wc -c < "$fit/linux-shell.itb"), kernel $(wc -c < "$work/Image.gz"), initramfs $(wc -c < "$work/initramfs.cpio.gz"))"
 
+# 8. Recovery image, for devices with a recovery-dtbo/ folder: the boot image plus a
+# recovery_dtbo, a table of the overlays there in name order. In recovery mode ABL
+# merges one of them into the device tree, and refuses to start the image if it can't.
+products="$img $dtb_name linux-$device.config"
+recovery_img=
+if ls "$devdir"/recovery-dtbo/*.dts >/dev/null 2>&1; then
+	mkdir -p "$work/recovery-dtbo"
+	model=$(fdtget "$dtb" / model)
+	for f in "$devdir"/recovery-dtbo/*.dts; do
+		o=$work/recovery-dtbo/$(basename "$f" .dts).dtbo
+		dtc -q -I dts -O dtb -o "$o" "$f"
+		# ABL's libufdt copies root properties the device tree already has, and refuses an
+		# overlay without /__fixups__ or with a fixup the device tree has no symbol for.
+		if [ "$(fdtget "$o" / model)" != "$model" ] ||
+			[ "$(fdtget "$o" / compatible)" != "$compatible" ]; then
+			echo "$f: model or compatible differs from the device tree's" >&2
+			exit 1
+		fi
+		fixups=$(fdtget -p "$o" /__fixups__ 2>/dev/null) || fixups=
+		if [ -z "$fixups" ]; then
+			echo "$f: no /__fixups__; ABL would refuse it" >&2
+			exit 1
+		fi
+		for s in $fixups; do
+			if [ "$(fdtget -d '' "$dtb" /__symbols__ "$s")" = "" ]; then
+				echo "$f: the device tree has no symbol $s; ABL would refuse it" >&2
+				exit 1
+			fi
+		done
+	done
+	python3 -I /src/build/mkdtboimg.py "$work/recovery-dtbo.img" "$work"/recovery-dtbo/*.dtbo
+	recovery_img=u-boot-$device-recovery.img
+	mkbootimg \
+		--header_version "$BOOTIMG_HEADER_VERSION" --pagesize "$BOOTIMG_PAGESIZE" \
+		--base "$BOOTIMG_BASE" --kernel_offset "$BOOTIMG_KERNEL_OFFSET" \
+		--dtb_offset "$BOOTIMG_DTB_OFFSET" \
+		--os_version "$BOOTIMG_OS_VERSION" --os_patch_level "$BOOTIMG_OS_PATCH_LEVEL" \
+		--kernel "$work/u-boot-nodtb.bin.gz" --dtb "$dtb" \
+		--recovery_dtbo "$work/recovery-dtbo.img" --output "$stage/$recovery_img"
+	products="$products $recovery_img"
+fi
+
 cd "$stage"
-sha256sum "$img" "$dtb_name" "linux-$device.config" > SHA256SUMS
+# shellcheck disable=SC2086 # file names without spaces
+sha256sum $products > SHA256SUMS
 # Each value is taken in its own assignment first, so set -e stops the build if any
 # command fails; inside echo or a pipe, a failure would be hidden.
 gcc_version=$("${cross}gcc" -dumpfullversion)
@@ -398,12 +441,20 @@ for f in "$devdir"/linux-patches/[0-9]*; do
 	echo "patch=$(basename "$f") $sum" >> BUILDINFO
 done
 cat "$work/u-boot-patches.sum" >> BUILDINFO
+# One line per recovery overlay source, when the device has any.
+for f in "$devdir"/recovery-dtbo/*.dts; do
+	[ -f "$f" ] || continue
+	sha256sum "$f" > "$work/patch.sum"
+	read -r sum _ < "$work/patch.sum"
+	echo "recovery-dtbo=$(basename "$f") $sum" >> BUILDINFO
+done
 
 # Publish each file through a temporary file only this build can have created
 # (mktemp opens it exclusively, so a link planted in out/ is never followed), then
 # rename it over the final name, which replaces a link there rather than its target.
-# out/ only ever holds whole files under their final names. The image goes last.
-for f in BUILDINFO "$dtb_name" "linux-$device.config" SHA256SUMS "$img"; do
+# out/ only ever holds whole files under their final names. The boot image goes last.
+# shellcheck disable=SC2086 # recovery_img is empty or one name without spaces
+for f in BUILDINFO "$dtb_name" "linux-$device.config" SHA256SUMS $recovery_img "$img"; do
 	tmp=$(mktemp "$out/.$f.XXXXXX")
 	cat "$f" > "$tmp"
 	chmod 644 "$tmp"
