@@ -1,26 +1,47 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: osier <build@osier.invalid>
 Date: Mon, 7 Dec 2026 19:00:00 -0500
-Subject: [PATCH] usb: gadget: f_acm: no output after the host goes away
+Subject: [PATCH] usb: gadget: f_acm: survive the host going away
 
-When the host disconnects, acm_disable() frees req_in and sets it to NULL
-but leaves connected, tx_on and the host's DTR bit set. The console still
-writes to usbacm, and __acm_tx() then reads req_in->buf: unplugging the
-cable with a terminal open faults U-Boot on its next output, and with
-PANIC_HANG the phone stops there.
+When the host disconnects, acm_disable() disables the endpoints and frees
+their requests. Two things went wrong on the way:
 
-Clear connected, tx_on and the handshake bits in acm_disable(), so output
-waits in tx_buf until acm_set_alt() sets the function up again, and stop
+- Disabling the OUT endpoint hands its pending request back with
+  -ESHUTDOWN while the endpoint is still enabled (dwc3_remove_requests()),
+  and acm_rx_complete() queued it again without looking at its status, so
+  the controller handed it back again, for ever.
+- acm_disable() set req_in to NULL but left connected, tx_on and the
+  host's DTR bit set. The console still writes to usbacm, and __acm_tx()
+  then read req_in->buf: unplugging the cable with a terminal open faulted
+  U-Boot on its next output, and with PANIC_HANG the phone stopped there.
+
+Requeue an OUT request only when it completed without error. Clear
+connected, tx_on and the handshake bits in acm_disable(), so output waits
+in tx_buf until acm_set_alt() sets the function up again, and stop
 __acm_tx() whenever req_in is gone.
 ---
- drivers/usb/gadget/f_acm.c | 12 ++++++++++++
- 1 file changed, 12 insertions(+)
+ drivers/usb/gadget/f_acm.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
 
 diff --git a/drivers/usb/gadget/f_acm.c b/drivers/usb/gadget/f_acm.c
-index 3a86f24..da13657 100644
+index 3a86f24..53b8a7d 100644
 --- a/drivers/usb/gadget/f_acm.c
 +++ b/drivers/usb/gadget/f_acm.c
-@@ -469,6 +469,14 @@ static void acm_disable(struct usb_function *f)
+@@ -296,6 +296,13 @@ static void acm_rx_complete(struct usb_ep *ep, struct usb_request *req)
+ {
+ 	struct f_acm *f_acm = req->context;
+ 
++	/*
++	 * The endpoint is going away (-ESHUTDOWN while acm_disable() disables
++	 * it): queued again, the request would be handed back again, for ever.
++	 */
++	if (req->status)
++		return;
++
+ 	buf_push(&f_acm->rx_buf, req->buf, req->actual);
+ 
+ 	/* Queue RX req again */
+@@ -469,6 +476,14 @@ static void acm_disable(struct usb_function *f)
  		usb_ep_free_request(f_acm->ep_in, f_acm->req_in);
  		f_acm->req_in = NULL;
  	}
@@ -35,7 +56,7 @@ index 3a86f24..da13657 100644
  }
  
  /* static strings, in UTF-8 */
-@@ -499,6 +507,10 @@ static void __acm_tx(struct f_acm *f_acm)
+@@ -499,6 +514,10 @@ static void __acm_tx(struct f_acm *f_acm)
  		if (!(f_acm->handshake_bits & ACM_CTRL_DTR))
  			break;
  
