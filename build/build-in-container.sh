@@ -140,18 +140,27 @@ mkbootimg \
 
 cd "$stage"
 sha256sum "$img" "$dtb_name" > SHA256SUMS
+# Each value is taken in its own assignment first, so set -e stops the build if any
+# command fails; inside echo or a pipe, a failure would be hidden.
+gcc_version=$("${cross}gcc" -dumpfullversion)
+gcc_package=$(dpkg-query -W -f '${Version}' gcc-aarch64-linux-gnu)
+dtc_package=$(dpkg-query -W -f '${Version}' device-tree-compiler)
+mkbootimg_package=$(dpkg-query -W -f '${Version}' mkbootimg)
 {
 	echo "device=$device"
-	echo "linux=$LINUX_REF $(git -C "$linux_git" rev-parse "$LINUX_REF^{commit}")"
-	echo "u-boot=$UBOOT_REF $(git -C "$uboot_git" rev-parse "$UBOOT_REF^{commit}")"
+	echo "linux=$LINUX_REF $LINUX_COMMIT"
+	echo "u-boot=$UBOOT_REF $UBOOT_COMMIT"
 	echo "debian-snapshot=$OSIER_SNAPSHOT"
-	echo "compiler=$("${cross}gcc" -dumpfullversion) ($(dpkg-query -W -f '${Version}' "gcc-aarch64-linux-gnu"))"
-	echo "dtc=$(dpkg-query -W -f '${Version}' device-tree-compiler)"
-	echo "mkbootimg=$(dpkg-query -W -f '${Version}' mkbootimg)"
+	echo "compiler=$gcc_version ($gcc_package)"
+	echo "dtc=$dtc_package"
+	echo "mkbootimg=$mkbootimg_package"
 } > BUILDINFO
-# One line per patch file, hashed by name: no pipe to hide a failure.
+# One line per patch file, when the device has any.
 for f in "$devdir"/linux-patches/[0-9]*; do
-	echo "patch=$(basename "$f") $(sha256sum "$f" | cut -d' ' -f1)" >> BUILDINFO
+	[ -f "$f" ] || continue
+	sha256sum "$f" > "$work/patch.sum"
+	read -r sum _ < "$work/patch.sum"
+	echo "patch=$(basename "$f") $sum" >> BUILDINFO
 done
 
 # Publish each file through a temporary file only this build can have created
