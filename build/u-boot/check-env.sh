@@ -9,8 +9,8 @@
 # The expected values live here, not in the file they check. What it enforces:
 # - every entry is name=value, and no name is set twice;
 # - bootdelay, bootcmd and menucmd open the menu at once and show it again after
-#   every entry that returns, bootretry reopens it from a prompt, and preboot only
-#   scans;
+#   every entry that returns, bootretry reopens it from a prompt, preboot only
+#   scans, and the console starts on serial, the keys and the screen;
 # - the menu's two pages (menu_main, menu_tools) and every command their entries
 #   run are exactly the values below, so each page is numbered from 0 with no gap
 #   and the built-in environment holds no bootmenu_N of its own;
@@ -72,6 +72,9 @@ END {
 	want["bootcmd"] = "run menucmd"
 	want["menucmd"] = want_menucmd
 	want["preboot"] = "scsi scan"
+	want["stdin"] = "serial,button-kbd"
+	want["stdout"] = "serial,vidconsole"
+	want["stderr"] = "serial,vidconsole"
 	want["menu_main"] = want_main
 	want["menu_tools"] = want_tools
 	want["uboot_shell"] = want_uboot_shell
@@ -97,7 +100,7 @@ END {
 		if (k != "linux_shell" && (index(v, "linux_bootargs") || index(v, "linux_fit_")))
 			fail(k " uses linux_bootargs or the FIT pin")
 		# A negative bootretry keeps a prompt for good, which the keys cannot leave.
-		if (v ~ /bootretry[ \t]+-/ || v ~ /bootretry[ \t]*=[ \t]*-/)
+		if (v ~ /bootretry[ \t]+["\047]?-/ || v ~ /bootretry[ \t]*=[ \t]*["\047]?-/)
 			fail(k " sets bootretry below 0: " v)
 		# The values pinned above were read in review as a whole.
 		if (k in want)
