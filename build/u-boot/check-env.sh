@@ -8,13 +8,18 @@
 #
 # The expected values live here, not in the file they check. What it enforces:
 # - every entry is name=value, and no name is set twice;
-# - bootdelay, bootcmd and menucmd open the menu at once, bootretry reopens it,
-#   preboot only scans, and the menu's entries run from 0 with no gap, each a
-#   title=command, entry 0 the serial console and entry 1 "Linux shell";
+# - bootdelay, bootcmd and menucmd open the menu at once and show it again after
+#   every entry that returns, bootretry reopens it from a prompt, and preboot only
+#   scans;
+# - the menu's two pages (menu_main, menu_tools) and every command their entries
+#   run are exactly the values below, so each page is numbered from 0 with no gap
+#   and the built-in environment holds no bootmenu_N of its own;
+# - only "U-Boot shell" leaves the menu, only with the serial console on, and
+#   nothing sets bootretry below 0, so no path leaves the phone at a prompt its
+#   keys can't leave;
 # - linux_bootargs, linux_shell and the FIT pin are exactly the values below, and
-#   only entry 1 runs linux_shell;
-# - no other entry names a boot command, root= or bootargs, apart from the menu's
-#   read-only "Dump bootargs".
+#   only the first page runs linux_shell;
+# - no other variable names a boot command, root= or bootargs.
 # The last rule matches words, so a command assembled from pieces at run time
 # would pass it: it catches mistakes, and the environment still gets read in
 # review.
@@ -23,13 +28,20 @@ set -eu
 env=$1 fit_size=$2 fit_sha256=$3
 [ -s "$env" ] || { echo "env check: no environment at $env" >&2; exit 1; }
 
+# The menu, as U-Boot holds it: continued lines joined with one space.
+menu_main='setenv bootmenu_0 "LineageOS=reset"; setenv bootmenu_1 "Linux shell=run linux_shell"; setenv bootmenu_2 "Power off=poweroff"; setenv bootmenu_3 "Tools=run menu_tools"; setenv bootmenu_4; setenv bootmenu_5; setenv bootmenu_6; setenv bootmenu_7'
+menu_tools='setenv bootmenu_0 "Back=run menu_main"; setenv bootmenu_1 "Enable serial console gadget=run serial_gadget"; setenv bootmenu_2 "U-Boot shell (serial console)=run uboot_shell"; setenv bootmenu_3 "Board info=run board_info"; setenv bootmenu_4 "Dump environment=run dump_env"; setenv bootmenu_5 "Dump clocks=run dump_clocks"; setenv bootmenu_6 "Dump bootargs=run dump_bootargs"; setenv bootmenu_7'
+menucmd='setenv bootcmd run menucmd; setenv bootretry 1; setenv menu_open yes; run menu_main; while test "${menu_open}" = yes; do bootmenu -1; done'
+uboot_shell='if test "${stdin}" = serial,button-kbd,usbacm; then setenv menu_open no; setenv bootretry 60; echo Back to the menu after 60 seconds without a command; else echo The U-Boot shell needs the serial console: Tools, Enable serial console gadget; pause; fi'
+serial='setenv stdin serial,button-kbd,usbacm; setenv stdout serial,vidconsole,usbacm; setenv stderr serial,vidconsole,usbacm; echo Enabled U-Boot console serial gadget'
 shell='if setenv verify yes && setenv bootargs ${linux_bootargs} && env exists prevbl_initrd_start_addr && hash -v sha256 ${prevbl_initrd_start_addr} ${linux_fit_size} ${linux_fit_sha256}; then bootm ${prevbl_initrd_start_addr}; else echo Linux shell not started: no FIT, or not the one built with this U-Boot; fi; pause'
 
 # awk exits 1 when a rule fails and 2 on its own errors; either stops the build.
 status=0
 awk \
 	-v want_bootargs='console=tty0 fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused' \
-	-v want_shell="$shell" \
+	-v want_shell="$shell" -v want_main="$menu_main" -v want_tools="$menu_tools" \
+	-v want_menucmd="$menucmd" -v want_uboot_shell="$uboot_shell" -v want_serial="$serial" \
 	-v want_size="$fit_size" -v want_sha="$fit_sha256" '
 function fail(msg) {
 	print "env check: " msg > "/dev/stderr"
@@ -46,26 +58,25 @@ NF == 0 { next }
 	if (name in env)
 		fail(name " is set twice")
 	env[name] = value
-	if (name ~ /^bootmenu_[0-9]+$/) {
-		# U-Boot stops listing at an entry with no "title=command".
-		if (value !~ /^[^=]+=./)
-			fail(name " is not of the form title=command: " value)
-		n = substr(name, 10) + 0
-		if ("bootmenu_" n != name)
-			fail("menu entry with a leading zero: " name)
-		menu[n] = 1
-		if (n > last)
-			last = n
-	}
+	# The pages set the entries at run time; a built-in one would be shown
+	# until a page replaced it.
+	if (name ~ /^bootmenu_/)
+		fail(name " is set in the built-in environment")
 }
 END {
 	want["bootdelay"] = "0"
 	want["bootretry"] = "1"
 	want["bootcmd"] = "run menucmd"
-	want["menucmd"] = "setenv bootcmd run menucmd; bootmenu -1"
+	want["menucmd"] = want_menucmd
 	want["preboot"] = "scsi scan"
-	want["bootmenu_0"] = "Enable serial console gadget=run serial_gadget"
-	want["bootmenu_1"] = "Linux shell=run linux_shell"
+	want["menu_main"] = want_main
+	want["menu_tools"] = want_tools
+	want["uboot_shell"] = want_uboot_shell
+	want["serial_gadget"] = want_serial
+	want["board_info"] = "bdinfo; pause"
+	want["dump_env"] = "printenv; pause"
+	want["dump_clocks"] = "clk dump; pause"
+	want["dump_bootargs"] = "fdt addr $fdt_addr_r; fdt print /chosen bootargs; pause"
 	want["linux_bootargs"] = want_bootargs
 	want["linux_shell"] = want_shell
 	want["linux_fit_size"] = want_size
@@ -75,18 +86,18 @@ END {
 			fail(k " is not set")
 		else if (env[k] != want[k])
 			fail(k " is \"" env[k] "\", expected \"" want[k] "\"")
-	for (i = 0; i <= last; i++)
-		if (!(i in menu))
-			fail("the menu has no entry " i ", so U-Boot would stop listing there")
-	dump = "Dump bootargs=fdt addr $fdt_addr_r; fdt print /chosen bootargs; pause"
 	boot = "(^|[^A-Za-z0-9_])(bootm|booti|bootz|bootefi|bootflow|boota|bootelf|bootvx|go|abootimg)([^A-Za-z0-9_]|$)"
 	for (k in env) {
 		v = env[k]
-		if (k != "bootmenu_1" && index(v, "linux_shell"))
+		if (k != "menu_main" && index(v, "linux_shell"))
 			fail(k " runs or changes linux_shell")
 		if (k != "linux_shell" && (index(v, "linux_bootargs") || index(v, "linux_fit_")))
 			fail(k " uses linux_bootargs or the FIT pin")
-		if (k == "linux_shell" || v == dump)
+		# A negative bootretry keeps a prompt for good, which the keys cannot leave.
+		if (v ~ /bootretry[ \t]+-/ || v ~ /bootretry[ \t]*=[ \t]*-/)
+			fail(k " sets bootretry below 0: " v)
+		# The values pinned above were read in review as a whole.
+		if (k in want)
 			continue
 		if (v ~ boot)
 			fail(k " names a boot command: " v)
