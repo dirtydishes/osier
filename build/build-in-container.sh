@@ -97,9 +97,17 @@ uboot_git=/cache/u-boot-$UBOOT_REF.git
 fetch_bare https://source.denx.de/u-boot/u-boot.git "$UBOOT_REF" "$uboot_git"
 uboot=$work/u-boot
 extract "$uboot_git" "$UBOOT_REF" "$uboot"
+# osier's fragment and environment (build/u-boot/) go where kconfig finds fragments.
+mkdir -p "$uboot/board/osier"
+cp /src/build/u-boot/osier.config /src/build/u-boot/osier-phone.env "$uboot/board/osier/"
 build=$work/u-boot-build
-make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" qcom_defconfig qcom-phone.config </dev/null >/dev/null
+make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" \
+	qcom_defconfig qcom-phone.config osier.config </dev/null >/dev/null
 make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" olddefconfig >/dev/null
+# Every setting in osier.config must survive the merge; kconfig drops what it can't apply.
+grep -E '^(CONFIG_|# CONFIG_)' /src/build/u-boot/osier.config | while IFS= read -r line; do
+	grep -qxF "$line" "$build/.config" || { echo "U-Boot config lacks: $line" >&2; exit 1; }
+done
 make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" -j"$jobs"
 
 # 3. Boot image: gzipped U-Boot as the kernel, the device tree beside it.
