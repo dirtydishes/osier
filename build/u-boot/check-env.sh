@@ -9,8 +9,9 @@
 # The expected values live here, not in the file they check. What it enforces:
 # - every entry is name=value, and no name is set twice;
 # - bootdelay, bootcmd and menucmd open the menu at once and show it again after
-#   every entry that returns, bootretry reopens it from a prompt, preboot only
-#   scans, and the console starts on serial, the keys and the screen;
+#   every entry that returns, bootretry reopens it from a prompt, nothing runs
+#   before it (no preboot, no button command), and the console starts on serial,
+#   the keys and the screen;
 # - the menu's two pages (menu_main, menu_tools) and every command their entries
 #   run are exactly the values below, so each page is numbered from 0 with no gap
 #   and the built-in environment holds no bootmenu_N of its own;
@@ -63,6 +64,10 @@ NF == 0 { next }
 	if (name ~ /^bootmenu_/)
 		fail(name " is set in the built-in environment")
 	# A key held at start would run this before bootcmd, outside the menu loop.
+	# preboot runs at every start, before the menu; the menu reads no storage, and
+	# starting UFS writes device settings.
+	if (name == "preboot")
+		fail("preboot is set: " value)
 	if (name ~ /^button_cmd_/)
 		fail(name " is set: a key held at start would run it before the menu")
 }
@@ -71,7 +76,6 @@ END {
 	want["bootretry"] = "1"
 	want["bootcmd"] = "run menucmd"
 	want["menucmd"] = want_menucmd
-	want["preboot"] = "scsi scan"
 	want["stdin"] = "serial,button-kbd"
 	want["stdout"] = "serial,vidconsole"
 	want["stderr"] = "serial,vidconsole"
