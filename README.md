@@ -1,0 +1,95 @@
+# Osier
+
+Osier is a multi-boot system for Snapdragon phones: a boot menu that starts Linux, LineageOS and,
+later, other Android ROMs from one phone, each in its own partition. Until the first milestone
+works, this README is the project brief: scope, milestones and publishing plan.
+
+Scope decided on 2026-12-07.
+
+## Why it can be general
+
+A phone's signed bootloader (Qualcomm's ABL on Snapdragon) can't be replaced, but once unlocked it
+loads whatever boot image sits in the active slot. Osier puts U-Boot there. U-Boot builds one image
+for every Snapdragon board (`qcom_defconfig` plus `qcom-phone.config`) and takes each board's device
+tree from Linux. So a phone's support rests mostly on its device tree, not on code of ours.
+
+## Scope
+
+**Built for any Snapdragon phone that U-Boot runs on; promised only for the OnePlus 8T at first.**
+The 8T (`kebab`) is the reference device: we test it. Other phones join when an owner adds a device
+profile and tests it. The OnePlus 8 (`instantnoodle`) and 8 Pro (`instantnoodlep`) come first, since
+they share the 8T's chip and most of its device tree.
+
+Out of scope: MediaTek, Exynos and Google Tensor phones, which boot differently, and any phone whose
+bootloader can't be unlocked.
+
+## What osier is
+
+- **A boot menu**: a U-Boot setup driven by the volume and power keys. It lists the installed OSes
+  and boots the one picked.
+- **A partition layout**: a fixed convention for where each OS lives once `userdata` is shrunk, with
+  labelled partitions (for example `osier_linux`) that the menu finds.
+- **An installer**: a tool run from a computer that shrinks `userdata`, makes the partitions,
+  installs the menu, and undoes all of it.
+- **OS recipes**: how to put each Linux distro or Android ROM into its own partition. Linux first,
+  more Android ROMs later.
+- **Device profiles**: each phone's partition layout and quirks, such as the stock `dtbo` that
+  breaks mainline device trees on the 8T.
+- **Upstream patches**: booting Android properly from U-Boot (slot suffix, verified-boot state,
+  `dtbo` overlay) and device-tree fixes. These go to U-Boot and Linux, not into osier's repo.
+
+## What osier is not
+
+- Not a ROM, a Linux distro or a kernel.
+- Not a Linux port: it relies on device trees that Linux already has, or that are on their way there.
+- Not a bootloader replacement: ABL still runs first, and fastboot stays as the way back.
+
+## Milestones
+
+1. **U-Boot runs from memory on the 8T.** `fastboot boot u-boot.img` with the kebab device tree;
+   pass when the U-Boot menu shows on screen and `ufs init; scsi scan; part list scsi 0` (repeated
+   for each LUN, `scsi 1` and on) lists the partitions. Booting from memory flashes nothing, but ABL
+   still merges the active slot's `dtbo` into the image; if that breaks it, the test needs the other
+   slot active with its `dtbo` erased, both undone after.
+2. **The menu boots Linux and LineageOS on the 8T.** First public release.
+3. **The layout and installer**: three or more OSes on one phone.
+4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
+5. **More phones**: the OnePlus 8 and 8 Pro first, tested by their owners.
+
+## Where the work goes
+
+| Piece | Home |
+|---|---|
+| Device trees | Linux, through the kernel lists. For the 8T, start by testing and reviewing the "Add OnePlus 8T" series (v6, 2026-11-20) |
+| U-Boot changes | U-Boot's Snapdragon tree, https://source.denx.de/u-boot/custodians/u-boot-snapdragon.git, list `u-boot-qcom@groups.io` (maintainers Casey Connolly and Neil Armstrong) |
+| Menu setup, layout, installer, recipes, device profiles, guides, release images | The osier repo |
+
+## Publishing
+
+- **Home**: the osier repo on the maintainer's own forge, mirrored to GitHub or Codeberg so phone
+  owners find it.
+  The GitHub account `osier` belongs to someone else, so the mirror needs another org name.
+- **When**: public once milestone 1 passes and its guide is written.
+- **Guides** open with the step that flashes nothing (`fastboot boot`), say which writes it may still
+  need (the active slot, `dtbo`), and give the way back before the install.
+- **Releases**: a build script that runs in a container, and prebuilt images with checksums, since
+  most owners won't build U-Boot.
+- **Reports**: a support table per phone model and a short report form, so owners of models we
+  don't have can say what works.
+- **Licence**: U-Boot is GPL-2.0, so anything built from it is too. The installer and docs need a
+  licence chosen before release.
+- **AI disclosure**: Linux accepts AI-assisted patches with disclosure and the submitter's own
+  `Signed-off-by`. U-Boot's `process.rst` and `sending_patches.rst` say nothing on AI (checked
+  2026-12-07); disclose anyway and ask the Snapdragon list before the first large series. Nura
+  (postmarketOS) bans AI-assisted contributions, so we can't package osier for Nura ourselves.
+
+## Name check
+
+Checked 2026-12-07:
+
+- No package named `osier` in Alpine (edge), Arch (official or AUR) or Debian.
+- PyPI's `osier` is an energy-system modelling tool; npm's is an empty package last changed in 2022.
+  Neither is near this field. crates.io has none.
+- Domains: `osier.io`, `osier.sh` and `osierboot.org` returned no registration through RDAP, so
+  they look free; confirm at a registrar. `osier.dev`, `.org`, `.net` and `.app` are registered.
+- Trademarks: not checked. Search the USPTO and EUIPO databases before the first public release.
