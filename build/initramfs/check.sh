@@ -113,7 +113,7 @@ done
 # rdinit= or rw, the FIT's hashes always checked, and nothing set between them
 # and bootm. Changing either means changing this check too.
 expected_args='console=tty0 fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused'
-expected_shell='setenv verify yes; setenv bootargs ${linux_bootargs}; if env exists prevbl_initrd_start_addr; then bootm ${prevbl_initrd_start_addr}; else echo This image carries no Linux; fi; pause'
+expected_shell='if setenv verify yes && setenv bootargs ${linux_bootargs} && env exists prevbl_initrd_start_addr; then bootm ${prevbl_initrd_start_addr}; else echo Linux shell not started; fi; pause'
 [ "$(grep -c '^linux_bootargs=' "$env")" = 1 ] || fail "linux_bootargs is not set exactly once"
 [ "$(grep -c '^linux_shell=' "$env")" = 1 ] || fail "linux_shell is not set exactly once"
 args=$(sed -n 's/^linux_bootargs=//p' "$env")
