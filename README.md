@@ -150,7 +150,16 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    both through `fastboot reboot-recovery` and through the bootloader's Recovery item; with
    LineageOS's recovery back in place, `fastboot reboot-recovery` started it. Untested causes: ABL accepts no overlay in that
    table (LineageOS's carry no `qcom,msm-id` and have fragments), ABL wants a ramdisk in a recovery
-   image, or it ignores `recovery_dtbo`. Until one works, osier builds no recovery image.
+   image, or it ignores `recovery_dtbo`. Until one works, osier builds no recovery image. Since
+   the Linux shell, osier's image has a ramdisk section (the FIT), which bears on the second
+   cause; not yet tried in `recovery`.
+   **Linux: the menu's "Linux shell" booted on a KB2005 on 2026-12-07**, from memory with the other
+   slot active and its `dtbo` erased, as in milestone 1. Mainline Linux v7.3 came up with a busybox
+   shell on the screen (simpledrm and fbcon) and over USB (`/dev/cu.usbmodemosier1` on a Mac), with
+   no storage driver, so it saw none of the phone's disks. Two runs: before and after review added
+   the FIT pin and took out kexec and `/dev/mem`. After `poweroff`, with USB connected, the phone
+   came back in fastboot mode by itself. Still to come in this milestone: booting LineageOS from the
+   menu, and where the menu lives.
 3. **The layout and installer**: three or more OSes on one phone.
 4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
 5. **More phones**: the OnePlus 8 and 8 Pro first, tested by their owners.
