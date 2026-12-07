@@ -28,7 +28,13 @@ done
 # A failed container build must not leave an older image looking current either.
 rm -f "out/$1/u-boot-$1.img" "out/$1/SHA256SUMS" "out/$1/BUILDINFO"
 "$engine" build -q -t osier-build -f build/Containerfile build >/dev/null
-# Run as the calling user, so files in cache/ and out/ stay theirs.
-"$engine" run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+# Run as the calling user, so files in cache/ and out/ stay theirs. Rootless Podman
+# already maps the caller to the container's root; keep-id maps them to their own UID
+# instead, where --user would pick an unprivileged subordinate UID.
+case $(basename "$engine") in
+	podman) user_opt=--userns=keep-id ;;
+	*) user_opt=--user=$(id -u):$(id -g) ;;
+esac
+"$engine" run --rm "$user_opt" -e HOME=/tmp \
 	-v "$PWD:/src:ro" -v "$PWD/cache:/cache" -v "$PWD/out:/out" \
 	osier-build /src/build/build-in-container.sh "$1"
