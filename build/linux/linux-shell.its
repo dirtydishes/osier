@@ -1,0 +1,63 @@
+// osier's Linux shell as one FIT image, carried in the boot image's ramdisk
+// section and started by U-Boot's bootm (the "Linux shell" menu entry).
+// build-in-container.sh runs mkimage on this in a folder holding the three files
+// named below. Each part has a SHA-256 that bootm checks before it starts.
+/dts-v1/;
+
+/ {
+	description = "osier Linux shell";
+	#address-cells = <1>;
+
+	images {
+		kernel {
+			description = "Linux";
+			data = /incbin/("Image.gz");
+			// kernel_noload: bootm decompresses it into memory it allocates,
+			// since U-Boot sets its load addresses at run time.
+			type = "kernel_noload";
+			arch = "arm64";
+			os = "linux";
+			compression = "gzip";
+			load = <0>;
+			entry = <0>;
+			hash {
+				algo = "sha256";
+			};
+		};
+
+		ramdisk {
+			description = "busybox shell";
+			data = /incbin/("initramfs.cpio.gz");
+			type = "ramdisk";
+			arch = "arm64";
+			os = "linux";
+			// The kernel unpacks the gzip itself.
+			compression = "none";
+			hash {
+				algo = "sha256";
+			};
+		};
+
+		fdt {
+			description = "device tree, the same bytes as the boot image's";
+			data = /incbin/("device.dtb");
+			type = "flat_dt";
+			arch = "arm64";
+			compression = "none";
+			hash {
+				algo = "sha256";
+			};
+		};
+	};
+
+	configurations {
+		default = "shell";
+
+		shell {
+			description = "busybox shell, no root filesystem";
+			kernel = "kernel";
+			ramdisk = "ramdisk";
+			fdt = "fdt";
+		};
+	};
+};

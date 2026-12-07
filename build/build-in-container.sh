@@ -1,6 +1,7 @@
 #!/bin/sh
-# Build a U-Boot boot image for one device. Runs inside the osier-build container,
-# with the repo at /src, a cache at /cache and output at /out.
+# Build a U-Boot boot image for one device, with osier's Linux shell in its ramdisk
+# section. Runs inside the osier-build container, with the repo at /src, a cache at
+# /cache and output at /out.
 # Usage: build-in-container.sh <device>
 set -eu
 
@@ -19,7 +20,8 @@ fi
 # run never leaves an older image looking current. build.sh does the same before the
 # container is built. Everything is built in a staging folder inside the container and
 # renamed into out/ once complete.
-rm -f "$out/$img" "$out/SHA256SUMS" "$out/BUILDINFO" "$out/u-boot-nodtb.bin.gz"
+rm -f "$out/$img" "$out/SHA256SUMS" "$out/BUILDINFO" "$out/u-boot-nodtb.bin.gz" \
+	"$out/linux-$device.config"
 
 . "$devdir/device.env"
 
@@ -39,6 +41,10 @@ cross=aarch64-linux-gnu-
 export GIT_AUTHOR_NAME=osier GIT_AUTHOR_EMAIL=build@osier.invalid
 export GIT_COMMITTER_NAME=osier GIT_COMMITTER_EMAIL=build@osier.invalid
 export SOURCE_DATE_EPOCH=0
+export KBUILD_BUILD_TIMESTAMP=@0 KBUILD_BUILD_USER=osier KBUILD_BUILD_HOST=osier
+export KBUILD_BUILD_VERSION=1
+# The boot and recovery partitions of the phones osier supports are 96 MiB or more.
+max_image_size=$((96 * 1024 * 1024))
 
 # Sources live in the cache as shallow bare repositories, shared by builds and only
 # ever added to. Each build extracts what it needs into its own folder inside the
@@ -79,16 +85,13 @@ extract() {
 	rm -f "$work/archive.tar"
 }
 
-# 1. Device tree, from Linux plus the device's patches.
+# 1. Device tree, from Linux plus the device's patches. The whole tree, since step 3
+# builds the kernel from it.
 linux_git=/cache/linux-$LINUX_REF.git
 fetch_bare https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git "$LINUX_REF" "$linux_git"
 check_commit "$linux_git" "$LINUX_REF" "$LINUX_COMMIT"
 linux=$work/linux
-# Only the files a device tree build reads. input-event-codes.h is the header
-# include/dt-bindings/input links to.
-extract "$linux_git" "$LINUX_REF" "$linux" arch/arm64/boot/dts/qcom include/dt-bindings \
-	include/uapi/linux/input-event-codes.h scripts/dtc/include-prefixes \
-	Documentation/devicetree/bindings/arm/qcom.yaml
+extract "$linux_git" "$LINUX_REF" "$linux"
 git -C "$linux" init -q
 git -C "$linux" add -A
 git -C "$linux" commit -q -m "$LINUX_REF"
@@ -158,17 +161,114 @@ do
 done
 make -s -C "$uboot" O="$build" CROSS_COMPILE="$cross" -j"$jobs"
 
-# 3. Boot image: gzipped U-Boot as the kernel, the device tree beside it.
+# check_config <.config> <fragment>...: every setting line of each fragment must be
+# in the final .config, so a setting kconfig dropped stops the build.
+check_config() {
+	cfg=$1
+	shift
+	for frag in "$@"; do
+		grep -E '^(CONFIG_|# CONFIG_)' "$frag" > "$work/frag.lines"
+		while IFS= read -r line; do
+			if ! grep -qxF "$line" "$cfg"; then
+				echo "$(basename "$cfg") lacks, from $frag: $line" >&2
+				exit 1
+			fi
+		done < "$work/frag.lines"
+	done
+}
+
+# 3. Linux, for the menu's "Linux shell": arm64 defconfig with every module turned
+# off, then osier's settings and the device's. Only Image is built; no modules.
+kbuild=$work/linux-build
+kmake="make -s -C $linux O=$kbuild ARCH=arm64 CROSS_COMPILE=$cross"
+$kmake defconfig </dev/null >/dev/null
+$kmake mod2noconfig </dev/null >/dev/null
+"$linux/scripts/kconfig/merge_config.sh" -m -O "$kbuild" "$kbuild/.config" \
+	/src/build/linux/osier.config "$devdir/linux.config" >/dev/null
+$kmake olddefconfig </dev/null >/dev/null
+check_config "$kbuild/.config" /src/build/linux/osier.config "$devdir/linux.config"
+$kmake -j"$jobs" Image
+gzip -n -9 -c "$kbuild/arch/arm64/boot/Image" > "$work/Image.gz"
+cp "$kbuild/.config" "$stage/linux-$device.config"
+
+# 4. busybox, with only the applets in build/initramfs/busybox.config. The release
+# tarball is cached once and checked against its SHA-256 on every build.
+. /src/build/initramfs/busybox.env
+busybox_tar=/cache/busybox-$BUSYBOX_VERSION.tar.bz2
+if [ ! -f "$busybox_tar" ]; then
+	tmp=$(mktemp "$busybox_tar.tmp.XXXXXX")
+	python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
+		"$BUSYBOX_URL" "$tmp"
+	mv "$tmp" "$busybox_tar"
+fi
+echo "$BUSYBOX_SHA256  $busybox_tar" > "$work/busybox.sum"
+sha256sum -c --quiet "$work/busybox.sum"
+tar -xjf "$busybox_tar" -C "$work"
+busybox=$work/busybox-$BUSYBOX_VERSION
+bbmake="make -s -C $busybox CROSS_COMPILE=$cross"
+# busybox's kconfig won't reassign a symbol already in .config, so the fragment's
+# symbols are dropped from allnoconfig's output before the fragment is appended.
+$bbmake allnoconfig </dev/null >/dev/null
+sed -nE 's/^(# )?(CONFIG_[A-Za-z0-9_]+)( is not set|=.*)$/^(# )?\2( is not set|=)/p' \
+	/src/build/initramfs/busybox.config > "$work/busybox.drop"
+grep -vEf "$work/busybox.drop" "$busybox/.config" > "$work/busybox.config"
+cat /src/build/initramfs/busybox.config >> "$work/busybox.config"
+cp "$work/busybox.config" "$busybox/.config"
+# oldconfig asks about nothing new here; the empty answers are only a guard, and
+# check_config below catches any setting it changed.
+yes '' | $bbmake oldconfig >/dev/null
+check_config "$busybox/.config" /src/build/initramfs/busybox.config
+$bbmake -j"$jobs" busybox busybox.links >/dev/null
+"${cross}strip" "$busybox/busybox"
+
+# 5. /init and the initramfs. The list names every entry with its owner and mode,
+# and gen_init_cpio stamps each with time 0, so the archive is the same each build.
+"${cross}gcc" -static -Os -Wall -Wextra -Werror -o "$work/init" /src/build/initramfs/init.c
+"${cross}strip" "$work/init"
+list=$work/initramfs.list
+{
+	echo "dir /bin 755 0 0"
+	echo "dir /dev 755 0 0"
+	echo "nod /dev/console 600 0 0 c 5 1"
+	echo "dir /proc 555 0 0"
+	echo "dir /sys 555 0 0"
+	echo "file /init $work/init 755 0 0"
+	echo "file /bin/busybox $busybox/busybox 755 0 0"
+	sed 's|.*/||' "$busybox/busybox.links" | LC_ALL=C sort -u |
+		sed 's|^\(.*\)$|slink /bin/\1 busybox 777 0 0|'
+} > "$list"
+/src/build/initramfs/check.sh "$list" /src/build/initramfs/init.c \
+	/src/build/u-boot/osier-phone.env "$work/init" "$busybox/busybox"
+"$kbuild/usr/gen_init_cpio" -t 0 "$list" > "$work/initramfs.cpio"
+gzip -n -9 -c "$work/initramfs.cpio" > "$work/initramfs.cpio.gz"
+
+# 6. The FIT: kernel, initramfs and the device tree from step 1.
+fit=$work/fit
+mkdir -p "$fit"
+cp "$work/Image.gz" "$work/initramfs.cpio.gz" "$fit/"
+cp "$dtb" "$fit/device.dtb"
+cp /src/build/linux/linux-shell.its "$fit/"
+(cd "$fit" && "$build/tools/mkimage" -q -f linux-shell.its linux-shell.itb)
+
+# 7. Boot image: gzipped U-Boot as the kernel, the device tree beside it, and the
+# FIT as the ramdisk.
 gzip -n -9 -c "$build/u-boot-nodtb.bin" > "$work/u-boot-nodtb.bin.gz"
 mkbootimg \
 	--header_version "$BOOTIMG_HEADER_VERSION" --pagesize "$BOOTIMG_PAGESIZE" \
 	--base "$BOOTIMG_BASE" --kernel_offset "$BOOTIMG_KERNEL_OFFSET" \
 	--dtb_offset "$BOOTIMG_DTB_OFFSET" \
 	--os_version "$BOOTIMG_OS_VERSION" --os_patch_level "$BOOTIMG_OS_PATCH_LEVEL" \
-	--kernel "$work/u-boot-nodtb.bin.gz" --dtb "$dtb" --output "$stage/$img"
+	--kernel "$work/u-boot-nodtb.bin.gz" --dtb "$dtb" \
+	--ramdisk "$fit/linux-shell.itb" --output "$stage/$img"
+size=$(wc -c < "$stage/$img")
+if [ "$size" -gt "$max_image_size" ]; then
+	echo "$img is $size bytes, over the $max_image_size of a boot partition" >&2
+	exit 1
+fi
+echo "boot image: $size bytes (FIT $(wc -c < "$fit/linux-shell.itb"), kernel $(wc -c < "$work/Image.gz"), initramfs $(wc -c < "$work/initramfs.cpio.gz"))"
 
 cd "$stage"
-sha256sum "$img" "$dtb_name" > SHA256SUMS
+sha256sum "$img" "$dtb_name" "linux-$device.config" > SHA256SUMS
 # Each value is taken in its own assignment first, so set -e stops the build if any
 # command fails; inside echo or a pipe, a failure would be hidden.
 gcc_version=$("${cross}gcc" -dumpfullversion)
@@ -183,6 +283,7 @@ mkbootimg_package=$(dpkg-query -W -f '${Version}' mkbootimg)
 	echo "compiler=$gcc_version ($gcc_package)"
 	echo "dtc=$dtc_package"
 	echo "mkbootimg=$mkbootimg_package"
+	echo "busybox=$BUSYBOX_VERSION $BUSYBOX_SHA256"
 } > BUILDINFO
 # One line per patch file, when the device has any.
 for f in "$devdir"/linux-patches/[0-9]*; do
@@ -197,7 +298,7 @@ cat "$work/u-boot-patches.sum" >> BUILDINFO
 # (mktemp opens it exclusively, so a link planted in out/ is never followed), then
 # rename it over the final name, which replaces a link there rather than its target.
 # out/ only ever holds whole files under their final names. The image goes last.
-for f in BUILDINFO "$dtb_name" SHA256SUMS "$img"; do
+for f in BUILDINFO "$dtb_name" "linux-$device.config" SHA256SUMS "$img"; do
 	tmp=$(mktemp "$out/.$f.XXXXXX")
 	cat "$f" > "$tmp"
 	chmod 644 "$tmp"

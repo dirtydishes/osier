@@ -1,0 +1,114 @@
+#!/bin/sh
+# Fail the build if the Linux shell's initramfs or kernel command line could
+# reach the phone's storage. Run by build-in-container.sh on what it packs.
+# Usage: check.sh <gen_init_cpio list> <init.c> <U-Boot env> <binary>...
+#
+# The allowed lists live here, not in the files they check, so editing busybox's
+# config or the init can't make the check pass. What it enforces:
+# - the initramfs holds /init, /bin/busybox, links to busybox applets on the list
+#   below, four empty directories and /dev/console: no other file, no block
+#   device node, no fstab;
+# - busybox has only the listed applets: none that mounts, writes a disk (dd,
+#   mkfs, fdisk, blkdiscard), makes device nodes or loads modules;
+# - /init mounts only proc, sysfs, devtmpfs and configfs, through one call;
+# - no packed program names a disk device (/dev/sd*, /dev/block, ...);
+# - the menu passes Linux no root=, init= or rw.
+set -eu
+
+list=$1 init=$2 env=$3
+shift 3
+
+fail() {
+	echo "initramfs check: $*" >&2
+	exit 1
+}
+
+applets='ash basename cat clear cut date dirname dmesg echo env false find free grep
+halt head hexdump id kill less ls lsusb more nproc od pidof poweroff printf ps pwd
+readlink reboot reset sed seq sh sleep sort stat tail test top tr true uname uniq
+uptime watch wc which'
+
+# 1. Every entry of the cpio list is one this check expects.
+seen_init=no
+while read -r kind path rest; do
+	case "$kind" in
+	'' | '#'*) continue ;;
+	dir)
+		case "$path" in
+		/bin | /dev | /proc | /sys) ;;
+		*) fail "unexpected directory $path" ;;
+		esac
+		;;
+	nod)
+		[ "$path $rest" = "/dev/console 600 0 0 c 5 1" ] ||
+			fail "unexpected device node: $path $rest"
+		;;
+	file)
+		case "$path" in
+		/init) seen_init=yes ;;
+		/bin/busybox) ;;
+		*) fail "unexpected file $path" ;;
+		esac
+		;;
+	slink)
+		target=${rest%% *}
+		[ "$target" = busybox ] || fail "link $path points to $target, not busybox"
+		case "$path" in
+		/bin/*) name=${path#/bin/} ;;
+		*) fail "link outside /bin: $path" ;;
+		esac
+		ok=no
+		for a in $applets; do
+			[ "$name" = "$a" ] && ok=yes
+		done
+		[ $ok = yes ] || fail "applet $name is not on the allowed list"
+		;;
+	*) fail "unexpected entry type $kind ($path)" ;;
+	esac
+done < "$list"
+[ $seen_init = yes ] || fail "no /init"
+
+# 2. /init mounts through one call, from a table of kernel filesystems.
+calls=$(grep -o 'mount(' "$init" | wc -l | tr -d ' ')
+[ "$calls" = 1 ] || fail "init.c calls mount( $calls times, expected once"
+grep -q 'mount(mounts\[i\]\.source' "$init" || fail "init.c's mount call is not the table's"
+for word in umount pivot_root chroot mknod 'syscall(' BLK '/dev/sd' '/dev/block' '/dev/mmc'; do
+	if grep -qF "$word" "$init"; then
+		fail "init.c contains $word"
+	fi
+done
+table=$(mktemp)
+grep -E '^[[:space:]]*\{ "[^"]*", "[^"]*", "[^"]*" \},' "$init" > "$table" || true
+[ -s "$table" ] || fail "init.c's mount table is empty or unreadable"
+while IFS='"' read -r _ source _ target _ type _; do
+	case "$type" in
+	proc | sysfs | devtmpfs | configfs) ;;
+	*) fail "init.c mounts type $type on $target" ;;
+	esac
+	[ "$source" = "$type" ] || fail "init.c mounts source $source, not $type"
+done < "$table"
+rm -f "$table"
+
+# 3. No packed program names a disk device.
+[ $# -gt 0 ] || fail "no programs given to scan"
+for bin in "$@"; do
+	[ -f "$bin" ] || fail "no such program to scan: $bin"
+	if grep -aqE '/dev/(sd[a-z]|block|mmcblk|nvme|disk|loop|mtd|ubi|dm-|ram[0-9]|vd[a-z]|hd[a-z])' "$bin"; then
+		fail "$(basename "$bin") names a disk device"
+	fi
+done
+
+# 4. The menu's kernel command line mounts no root and asks for nothing writable.
+args=$(sed -n 's/^linux_bootargs=//p' "$env")
+[ -n "$args" ] || fail "the environment has no linux_bootargs"
+for a in $args; do
+	case "$a" in
+	root=* | init=* | rw | rootwait | nfsroot=* | resume=*) fail "linux_bootargs has $a" ;;
+	esac
+done
+# Outside comments, only linux_bootargs, the entry that passes it, and the menu's
+# read-only "Dump bootargs" may mention bootargs or root=.
+others=$(grep -vE '^(#|linux_bootargs=|linux_shell=setenv bootargs \$\{linux_bootargs\}; |bootmenu_[0-9]+=Dump bootargs=fdt addr)' "$env" |
+	grep -E 'bootargs|root=' || true)
+[ -z "$others" ] || fail "bootargs or root= outside linux_bootargs: $others"
+echo "initramfs check: passed"
