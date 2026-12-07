@@ -46,7 +46,7 @@ bootloader can't be unlocked.
 
 ## Build
 
-Needs Docker (or Podman, with `CONTAINER_ENGINE=podman`) and about 2 GB of disk for the source
+Needs Docker (or Podman, with `CONTAINER_ENGINE=podman`) and about 400 MB of disk for the source
 cache.
 
 ```sh
