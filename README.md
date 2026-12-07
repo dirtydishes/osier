@@ -59,7 +59,7 @@ writes `out/oneplus-kebab/`:
 
 - `u-boot-oneplus-kebab.img`: U-Boot as an Android boot image, for `fastboot boot`.
 - `u-boot-oneplus-kebab-recovery.img`: the same image with a `recovery_dtbo`, for the
-  `recovery` partition. Not yet tested on a phone; see milestone 2.
+  `recovery` partition; see milestone 2.
 - `sm8250-oneplus-kebab.dtb`: the device tree inside them.
 - `SHA256SUMS` and `BUILDINFO`: checksums, and the sources, patches and toolchain used.
 
@@ -118,7 +118,11 @@ for it (decided 2026-12-07). Milestone 1 below records the first run on a phone.
    fragment-less overlay has none. The build now makes `u-boot-oneplus-kebab-recovery.img`, whose
    four overlays copy the matching properties of LineageOS's (`qcom,board-id`, `oplus,dtsi_no`,
    `oplus,pcb_range`) and each change one property under `&soc`. That libufdt code applies them
-   to osier's device tree. Not yet tried on the phone.
+   to osier's device tree. On the KB2005 on 2026-12-07 these overlays alone were refused too;
+   with `oplus,dtsi_no` and `oplus,pcb_range` also in osier's device tree (Linux patch 0004),
+   osier started from `recovery_a`, both through the bootloader's Recovery item and through
+   LineageOS's "Restart, Recovery", and U-Boot read the overlay's marker in its device tree.
+   That restart leaves `misc` alone, so the next power-on starts LineageOS again.
 3. **The layout and installer**: three or more OSes on one phone.
 4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
 5. **More phones**: the OnePlus 8 and 8 Pro first, tested by their owners.
