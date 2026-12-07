@@ -8,8 +8,9 @@
 #
 # The expected values live here, not in the file they check. What it enforces:
 # - every entry is name=value, and no name is set twice;
-# - bootcmd and menucmd open the menu, preboot only scans, and the menu's entries
-#   run from 0 with no gap, entry 0 the serial console and entry 1 "Linux shell";
+# - bootdelay, bootcmd and menucmd open the menu at once, bootretry reopens it,
+#   preboot only scans, and the menu's entries run from 0 with no gap, each a
+#   title=command, entry 0 the serial console and entry 1 "Linux shell";
 # - linux_bootargs, linux_shell and the FIT pin are exactly the values below, and
 #   only entry 1 runs linux_shell;
 # - no other entry names a boot command, root= or bootargs, apart from the menu's
@@ -55,6 +56,8 @@ NF == 0 { next }
 	}
 }
 END {
+	want["bootdelay"] = "0"
+	want["bootretry"] = "1"
 	want["bootcmd"] = "run menucmd"
 	want["menucmd"] = "setenv bootcmd run menucmd; bootmenu -1"
 	want["preboot"] = "scsi scan"
