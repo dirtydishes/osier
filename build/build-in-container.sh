@@ -129,7 +129,10 @@ for line in \
 	'CONFIG_ENV_DEFAULT_ENV_TEXT_FILE="board/osier/osier-phone.env"' \
 	'CONFIG_EFI_VARIABLE_NO_STORE=y' \
 	'# CONFIG_EFI_VARIABLE_FILE_STORE is not set' \
-	'# CONFIG_EFI_CAPSULE_ON_DISK is not set'
+	'# CONFIG_EFI_CAPSULE_ON_DISK is not set' \
+	'# CONFIG_FASTBOOT_OEM_RUN is not set' \
+	'# CONFIG_FASTBOOT_UUU_SUPPORT is not set' \
+	'# CONFIG_FASTBOOT_FLASH_BLOCK is not set'
 do
 	if ! grep -qxF "$line" "$build/.config"; then
 		echo "U-Boot config lacks: $line" >&2
