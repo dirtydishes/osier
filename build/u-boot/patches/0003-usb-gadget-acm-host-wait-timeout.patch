@@ -11,13 +11,14 @@ usbacm to the console with no computer on USB never returns: osier's
 
 Give up after 20 seconds, print why, and undo the gadget registration and
 dev->priv, so the console assignment fails cleanly and a later start
-begins afresh.
+begins afresh. Ctrl-C now undoes them too: before, it left dev->priv set,
+so the next start returned success at once with no host.
 ---
- drivers/usb/gadget/f_acm.c | 19 +++++++++++++++++++
- 1 file changed, 19 insertions(+)
+ drivers/usb/gadget/f_acm.c | 29 ++++++++++++++++++++++++++++-
+ 1 file changed, 28 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/usb/gadget/f_acm.c b/drivers/usb/gadget/f_acm.c
-index b6c11d9..4ab8d64 100644
+index b6c11d9..3a86f24 100644
 --- a/drivers/usb/gadget/f_acm.c
 +++ b/drivers/usb/gadget/f_acm.c
 @@ -16,6 +16,7 @@
@@ -37,7 +38,22 @@ index b6c11d9..4ab8d64 100644
  
  struct f_acm {
  	int ctrl_id;
-@@ -628,6 +631,7 @@ static void acm_stdio_puts(struct stdio_dev *dev, const char *str)
+@@ -625,9 +628,22 @@ static void acm_stdio_puts(struct stdio_dev *dev, const char *str)
+ 	__acm_tx(f_acm);
+ }
+ 
++/*
++ * Undo a start that found no host: unregister the gadget and forget the
++ * function, so the console assignment fails and a later start begins afresh.
++ */
++static int acm_stdio_give_up(struct stdio_dev *dev, int ret)
++{
++	g_dnl_unregister();
++	g_dnl_clear_detach();
++	dev->priv = NULL;
++	return ret;
++}
++
  static int acm_stdio_start(struct stdio_dev *dev)
  {
  	struct udevice *udc;
@@ -45,32 +61,28 @@ index b6c11d9..4ab8d64 100644
  	int ret;
  
  	if (dev->priv) { /* function already exist */
-@@ -651,10 +655,25 @@ static int acm_stdio_start(struct stdio_dev *dev)
+@@ -651,9 +667,20 @@ static int acm_stdio_start(struct stdio_dev *dev)
  	else
  		return -ENODEV;
  
 +	start = get_timer(0);
  	while (!acm_connected(dev)) {
  		if (ctrlc())
- 			return -ECANCELED;
- 
+-			return -ECANCELED;
++			return acm_stdio_give_up(dev, -ECANCELED);
++
 +		/*
 +		 * Without a host the wait would never end, and a phone's keys
-+		 * can't send Ctrl-C. Give up, and undo the registration so a
-+		 * later start begins afresh.
++		 * can't send Ctrl-C.
 +		 */
 +		if (get_timer(start) > ACM_HOST_WAIT_MS) {
 +			printf("usbacm: no USB host within %d seconds\n",
 +			       ACM_HOST_WAIT_MS / 1000);
-+			g_dnl_unregister();
-+			g_dnl_clear_detach();
-+			dev->priv = NULL;
-+			return -ETIMEDOUT;
++			return acm_stdio_give_up(dev, -ETIMEDOUT);
 +		}
-+
+ 
  		schedule();
  	}
- 
 -- 
 2.56.1
 
