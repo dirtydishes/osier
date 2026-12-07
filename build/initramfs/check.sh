@@ -12,7 +12,7 @@
 #   mkfs, fdisk, blkdiscard), makes device nodes or loads modules;
 # - /init mounts only proc, sysfs, devtmpfs and configfs, through one call;
 # - no packed program names a disk device (/dev/sd*, /dev/block, ...);
-# - the menu passes Linux no root=, init= or rw.
+# - the menu's Linux entry and command line are exactly the ones listed below.
 set -eu
 
 list=$1 init=$2 env=$3
@@ -106,17 +106,20 @@ for bin in "$@"; do
 	fi
 done
 
-# 4. The menu's kernel command line mounts no root and asks for nothing writable.
+# 4. The menu's Linux entry and command line are exactly these: no root=, init=,
+# rdinit= or rw, the FIT's hashes always checked, and nothing set between them
+# and bootm. Changing either means changing this check too.
+expected_args='console=tty0 fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused'
+expected_shell='setenv verify yes; setenv bootargs ${linux_bootargs}; if env exists prevbl_initrd_start_addr; then bootm ${prevbl_initrd_start_addr}; else echo This image carries no Linux; fi; pause'
+[ "$(grep -c '^linux_bootargs=' "$env")" = 1 ] || fail "linux_bootargs is not set exactly once"
+[ "$(grep -c '^linux_shell=' "$env")" = 1 ] || fail "linux_shell is not set exactly once"
 args=$(sed -n 's/^linux_bootargs=//p' "$env")
-[ -n "$args" ] || fail "the environment has no linux_bootargs"
-for a in $args; do
-	case "$a" in
-	root=* | init=* | rw | rootwait | nfsroot=* | resume=*) fail "linux_bootargs has $a" ;;
-	esac
-done
-# Outside comments, only linux_bootargs, the entry that passes it, and the menu's
-# read-only "Dump bootargs" may mention bootargs or root=.
-others=$(grep -vE '^(#|linux_bootargs=|linux_shell=setenv verify yes; setenv bootargs \$\{linux_bootargs\}; |bootmenu_[0-9]+=Dump bootargs=fdt addr)' "$env" |
-	grep -E 'bootargs|root=' || true)
-[ -z "$others" ] || fail "bootargs or root= outside linux_bootargs: $others"
+shell=$(sed -n 's/^linux_shell=//p' "$env")
+[ "$args" = "$expected_args" ] || fail "linux_bootargs is '$args', expected '$expected_args'"
+[ "$shell" = "$expected_shell" ] || fail "linux_shell is '$shell', expected '$expected_shell'"
+# Outside comments and those two lines, only the menu's read-only "Dump bootargs"
+# may mention bootargs or root=, and nothing else may boot an OS.
+others=$(grep -vE '^(#|linux_bootargs=|linux_shell=|bootmenu_[0-9]+=Dump bootargs=fdt addr \$fdt_addr_r; fdt print /chosen bootargs; pause$)' "$env" |
+	grep -E 'bootargs|root=|(^|[^a-z_])(bootm|booti|bootz|bootefi|bootflow|boota|bootelf|bootvx|go|abootimg)([^a-z_]|$)' || true)
+[ -z "$others" ] || fail "the environment sets bootargs or boots something outside linux_shell: $others"
 echo "initramfs check: passed"
