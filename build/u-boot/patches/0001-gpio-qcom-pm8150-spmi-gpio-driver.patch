@@ -10,12 +10,11 @@ pinctrl side understands only output-high and output-low, so a
 
 Volume keys on SM8150 and SM8250 phones are active-low gpio-keys on
 PM8150 GPIOs that need the PMIC's internal pull-up and, on the OnePlus
-8T (kebab), the power source the device tree names. The generic driver
-also writes the mode register (0x40), which on PM8150's medium-voltage
-GPIOs resets the power source. On the 8T, Volume Up and Volume Down did
-nothing in the boot menu while the PON power key worked. This patch
-alone did not fix that; the next one, which writes the power source
-after the mode, did, with this one in place.
+8T (kebab), the power source the device tree names. On the 8T, Volume
+Up and Volume Down did nothing in the boot menu while the PON power key
+worked. This patch alone did not fix that: U-Boot's SPMI driver also
+wrote 0x00 to the register after each one written, which reset the
+power source. With the SPMI fix as well, the keys work.
 
 qcom_spmi_gpio, ported from Linux's pinctrl-spmi-gpio, reads each pad's
 state at probe, keeps the pull the earlier bootloader set, applies

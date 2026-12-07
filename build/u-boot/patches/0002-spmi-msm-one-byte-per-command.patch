@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: osier <build@osier.invalid>
+Date: Mon, 7 Dec 2026 14:13:02 -0500
+Subject: [PATCH] spmi: msm: transfer one byte per command, not two
+
+The SPMI PMIC arbiter's command word carries the byte count minus one in
+its low bits, as Linux's spmi-pmic-arb computes it (bc = len - 1).
+pmic_arb_fmt_cmd_v1() and pmic_arb_fmt_cmd_v2() set it to 1 for every
+command, so each one-byte write also writes 0x00 to the register after
+the one addressed, and each read fetches two bytes.
+
+On a OnePlus 8T (SM8250, PM8150), logging qcom_spmi_gpio's writes to
+PMIC GPIO 7 showed it: each write to register N left N+1 at 0x00. The
+driver writes DIG_VIN_CTL (0x41) and then, later, MODE_CTL (0x40), which
+cleared DIG_VIN_CTL to VIN0; the volume keys, pulled up from VIN1, then
+read as held down all the time. Writing DIG_VIN_CTL also cleared
+DIG_PULL_CTL.
+
+Set the byte count to 0. Reads keep returning the low byte, as before.
+
+Not yet sent upstream; carried by osier against U-Boot v2026.10.
+---
+ drivers/spmi/spmi-msm.c | 12 ++++++++++--
+ 1 file changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/spmi/spmi-msm.c b/drivers/spmi/spmi-msm.c
+index b89dd0b4..22dd9aaf 100644
+--- a/drivers/spmi/spmi-msm.c
++++ b/drivers/spmi/spmi-msm.c
+@@ -93,14 +93,22 @@ struct msm_spmi_priv {
+ 	u32 arb_ver;
+ };
+ 
++/*
++ * The low bits of the command hold the byte count minus one. Every transfer
++ * here is one byte, so the field is 0; a 1 would make each write also put
++ * 0x00 in the register after the one addressed.
++ */
++#define PMIC_ARB_BC_ONE_BYTE	0
++
+ static u32 pmic_arb_fmt_cmd_v1(u8 opc, u8 sid, u8 pid, u8 off)
+ {
+-	return (opc << 27) | (sid << 20) | (pid << 12) | (off << 4) | 1;
++	return (opc << 27) | (sid << 20) | (pid << 12) | (off << 4) |
++	       PMIC_ARB_BC_ONE_BYTE;
+ }
+ 
+ static u32 pmic_arb_fmt_cmd_v2(u8 opc, u8 off)
+ {
+-	return (opc << 27) | (off << 4) | 1;
++	return (opc << 27) | (off << 4) | PMIC_ARB_BC_ONE_BYTE;
+ }
+ 
+ static int msm_spmi_write(struct udevice *dev, int usid, int pid, int off,
