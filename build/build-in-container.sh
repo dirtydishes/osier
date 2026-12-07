@@ -131,6 +131,7 @@ for line in \
 	'# CONFIG_EFI_VARIABLE_FILE_STORE is not set' \
 	'# CONFIG_EFI_CAPSULE_ON_DISK is not set' \
 	'# CONFIG_FASTBOOT_OEM_RUN is not set' \
+	'# CONFIG_FASTBOOT_CMD_OEM_CONSOLE is not set' \
 	'# CONFIG_FASTBOOT_UUU_SUPPORT is not set' \
 	'# CONFIG_FASTBOOT_FLASH_BLOCK is not set'
 do

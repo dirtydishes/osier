@@ -67,8 +67,8 @@ boot image layout, and `linux-patches/` for device-tree patches not yet in Linux
 order with `git am`.
 
 The image boots straight to U-Boot's menu. It never writes the phone's storage and starts nothing
-found on it: UEFI variables stay in memory, capsule updates are off, and the menu has no boot or USB
-mass storage entry (`build/u-boot/`). Nothing here has run on a phone yet; the first test is
+found on it: UEFI variables stay in memory, capsule updates are off, fastboot can't run U-Boot commands,
+and the menu has no boot, USB mass storage or fastboot entry (`build/u-boot/`). Nothing here has run on a phone yet; the first test is
 milestone 1 below.
 
 ## Milestones
