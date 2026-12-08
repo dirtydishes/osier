@@ -16,10 +16,15 @@ if [ -L "$out" ]; then
 	echo "$out is a symlink" >&2
 	exit 1
 fi
+# Builds of the same device take turns: each holds this lock from here until it exits,
+# so no build removes or replaces files another is publishing. Another device's build
+# doesn't wait.
+exec 9> "/out/.$device.lock"
+flock 9
 # Remove this build's own image and records before anything else can fail, so a failed
-# run never leaves an older image looking current. build.sh does the same before the
-# container is built. Everything is built in a staging folder inside the container and
-# renamed into out/ once complete.
+# run never leaves an older image looking current. build.sh removes SHA256SUMS before
+# the container is built. Everything is built in a staging folder inside the container
+# and renamed into out/ once complete.
 rm -f "$out/SHA256SUMS"
 rm -f "$out/$img" "$out/u-boot-$device-recovery.img" "$out/BUILDINFO" \
 	"$out/u-boot-nodtb.bin.gz" "$out/linux-$device.config"

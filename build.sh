@@ -28,13 +28,13 @@ for d in cache out "out/$1"; do
 	fi
 done
 
-# Remove this device's image and records before anything else can fail, so a failed
-# run never leaves an older image looking current. SHA256SUMS goes first: a run cut
-# short here leaves images without it, never a SHA256SUMS naming missing images.
+# Remove this device's SHA256SUMS before anything else can fail, so a failed run never
+# leaves an older set looking finished: images without SHA256SUMS are not a finished
+# build. Only SHA256SUMS: this runs before the container takes the device's lock, and
+# another build of the device may be publishing its images now. The container removes
+# the old images once it holds the lock.
 if [ -d "out/$1" ]; then
 	rm -f "out/$1/SHA256SUMS"
-	rm -f "out/$1/u-boot-$1.img" "out/$1/u-boot-$1-recovery.img" "out/$1/BUILDINFO" \
-		"out/$1/linux-$1.config"
 fi
 mkdir -p cache out
 "$engine" build -q -t osier-build -f build/Containerfile build >/dev/null

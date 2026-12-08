@@ -67,7 +67,7 @@ busybox's release tarball (checked against its SHA-256), and writes `out/oneplus
 
 The same commit gives the same bytes on arm64 and amd64 hosts. Files appear in `out/` only when a
 build completes, `SHA256SUMS` last: check a set with `sha256sum -c SHA256SUMS`, which fails if
-publishing stopped part way. Each device lives in `devices/<name>/`: a `device.env` with its pinned versions and
+publishing stopped part way. Two builds of the same device take turns on its folder in `out/`. Each device lives in `devices/<name>/`: a `device.env` with its pinned versions and
 boot image layout, and `linux-patches/` for device-tree patches not yet in Linux, applied in name
 order with `git am`. A device with a `recovery-dtbo/` folder also gets a recovery image, whose
 `recovery_dtbo` holds the overlays there in name order. U-Boot patches not yet in U-Boot sit in
