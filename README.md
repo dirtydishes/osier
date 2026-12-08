@@ -58,6 +58,9 @@ Back up these partitions before you write anything to the phone, and keep the ba
    shasum -a 256 recovery_a.img      # macOS; on Linux: sha256sum recovery_a.img
    ```
 
+   Write the hash down beside the backup. Before you ever flash a backup back, hash the file again
+   and check it still matches.
+
 4. If you plan to try osier without installing it, also back up the other slot's `dtbo` (`dtbo_b`
    when `_a` is active) using the same method and SHA-256 check.
 
@@ -164,7 +167,7 @@ as a precaution. Flashing works in either kind of fastboot.
 3. Undo both changes in that fastboot:
 
    ```sh
-   fastboot flash dtbo_b dtbo_b.img
+   fastboot flash dtbo_b dtbo_b.img     # check its hash first
    fastboot --set-active=a
    fastboot getvar current-slot         # must print: current-slot: a
    fastboot reboot
@@ -297,6 +300,8 @@ Pick **LineageOS** in the menu, or pick **Power off** and then press Power.
 Flash the `recovery` backup you took from the slot osier is in, before you installed it there, back
 to that slot. While no LineageOS update has run since the install, that is the active slot:
 
+First check the backup file's hash against the one you wrote down. Then:
+
 ```sh
 adb reboot bootloader
 fastboot getvar current-slot          # use that letter below
@@ -328,7 +333,8 @@ installed.
 5. **Warning: read this before you flash.** A recovery job is likely waiting in `misc`. Once
    LineageOS's recovery is back, the phone starts it at the restart after the flash, and it runs
    that job. If the job is a factory reset, it erases the phone's data then.
-6. Flash LineageOS's recovery back. The phone is already in fastboot, so start at `getvar`:
+6. Check the backup file's hash against the one you wrote down, then flash LineageOS's recovery
+   back. The phone is already in fastboot, so start at `getvar`:
 
    ```sh
    fastboot getvar current-slot          # use that letter below
