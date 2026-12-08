@@ -9,8 +9,8 @@ On the OnePlus 8T today, the menu offers three choices for a person holding the 
 Linux shell, and Power off. More OSes come in later milestones; they are not here yet.
 
 Osier sits in the phone's `recovery` partition, replacing LineageOS's own recovery. A normal
-power-on still starts LineageOS. Picking **Recovery mode** in the bootloader menu opens osier's menu instead. The phone's
-own bootloader (ABL) still runs first, and fastboot stays as the way back.
+power-on still starts LineageOS. Picking **Recovery mode** in the bootloader menu opens osier's menu
+instead. The phone's own bootloader (ABL) still runs first, and fastboot stays as the way back.
 
 ### Supported hardware
 
@@ -136,10 +136,10 @@ marked unbootable.
 
 **Warning:** Use the warm route into fastboot (`adb reboot bootloader` from running LineageOS).
 Never run `fastboot boot` in a fastboot mode reached after a failed boot: in tests, the phone
-reached fastboot by itself after a failed boot, `fastboot boot` there failed with `Booting FAILED
-(usb_read failed ...)`, and the phone went on to LineageOS. The cause is unknown (issue #20).
-`fastboot boot` in a fastboot reached from power-off with the keys is untested; avoid it there too,
-as a precaution. Flashing works in either kind of fastboot.
+reached fastboot by itself, most likely after a failed boot, `fastboot boot` there failed with
+`Booting FAILED (usb_read failed ...)`, and the phone went on to LineageOS. The cause is unknown
+(issue #20). `fastboot boot` in a fastboot reached from power-off with the keys is untested; avoid
+it there too, as a precaution. Flashing works in either kind of fastboot.
 
 1. Reboot to fastboot, switch slots, erase the inactive slot's `dtbo`, and boot the non-recovery
    image:
@@ -317,8 +317,8 @@ LineageOS's own recovery (see [Troubleshooting](#troubleshooting)): leave it alo
 writes over osier. If you installed osier again after an update, flash the backup of that slot's
 `recovery`, taken just before that install.
 
-Otherwise, flash the `recovery` backup you took from the active slot before you installed osier
-back to that slot. First check the backup file's hash against the one you wrote down. Then:
+Otherwise, flash the `recovery` backup you took from the active slot before you installed osier back
+to that slot. First check the backup file's hash against the one you wrote down. Then:
 
 ```sh
 adb reboot bootloader
