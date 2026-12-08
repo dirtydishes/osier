@@ -293,7 +293,8 @@ Pick **LineageOS** in the menu, or pick **Power off** and then press Power.
 
 ## Removing osier
 
-Flash your saved `recovery` backup back to the active slot:
+Flash the `recovery` backup you took from the slot osier is in, before you installed it there, back
+to that slot. While no LineageOS update has run since the install, that is the active slot:
 
 ```sh
 adb reboot bootloader
@@ -303,6 +304,11 @@ fastboot reboot
 ```
 
 Restart → Recovery then opens LineageOS's recovery again.
+
+After a LineageOS update, osier sits in the inactive slot and the active slot already has
+LineageOS's own recovery (see [Troubleshooting](#troubleshooting)): leave the active slot alone. The
+next update writes over osier there. If you installed osier again after an update, flash the backup
+of that slot's `recovery`, taken just before that install.
 
 ## Troubleshooting
 
