@@ -65,7 +65,8 @@ Back up these partitions before you write anything to the phone, and keep the ba
    `persist` (sensor and fingerprint calibration) and the modem partitions `modemst1`, `modemst2`,
    `fsg`, and `fsc` (which hold the phone's IMEI). Osier does not write these partitions. They are
    the only copies of your phone's own calibration and modem data, and a full restore tool puts back
-   stock images, not these.
+   stock images, not these. The modem can rewrite its partitions while the phone runs, so if a
+   modem partition's two hashes differ, pull it again.
 
    **Warning:** The modem backups identify your phone. Keep them private.
 
