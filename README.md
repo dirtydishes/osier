@@ -259,7 +259,8 @@ Until that is settled, use the bootloader menu.
 
 ### First page
 
-- **LineageOS**: restarts the phone. LineageOS starts (tested).
+- **LineageOS**: restarts the phone. LineageOS starts (tested with osier opened by Restart… →
+  Recovery).
 - **Linux shell**: starts the Linux kernel packed in the image.
 - **Power off**: switches the phone off. With LineageOS's slot active, it stays off until you press
   Power, and Power then starts LineageOS (tested).
@@ -294,7 +295,7 @@ Open that device with a serial terminal program. No extra driver is needed. (The
 with its own small script and names no specific terminal program.)
 
 The phone's keys cannot type in the shell, and no key leaves it. Leave the shell by typing `reboot`
-(LineageOS starts; tested) or `poweroff`.
+(LineageOS starts; tested with osier opened by Restart… → Recovery) or `poweroff`.
 
 This is a look-around shell, not a full Linux system:
 
