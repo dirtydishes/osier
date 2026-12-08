@@ -14,8 +14,8 @@ for someone holding the phone:
 - **LineageOS**: restarts the phone (`reset`). U-Boot writes no reboot reason and no `misc` message,
   so ABL starts the active slot as on any start, unless a reboot reason the PMIC still holds says
   otherwise. Qualcomm's ABL clears that reason once it has read it, where its reset-reason protocol
-  is new enough. On a KB2005 (2026-12-07 and 2026-12-08), this entry and a plain power-on after a
-  restart to recovery both started LineageOS.
+  is new enough. On a KB2005 on 2026-12-07, this entry and a plain power-on after a restart to
+  recovery both started LineageOS.
 - **Linux shell**: the kernel packed in the image, below.
 - **Power off**.
 - **Tools**: a second page with "Back", "Enable serial console gadget", "U-Boot shell (serial
