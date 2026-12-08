@@ -245,9 +245,10 @@ LineageOS's normal updates do not use recovery, but they do move osier aside (se
 After osier, a plain power-on starts LineageOS (tested).
 
 **Warning:** Restarting to recovery from LineageOS (**Restart…** → **Recovery** in the power menu,
-with Settings → System → Power menu → Advanced restart turned on) or with `adb reboot recovery` is
-under test. It opened osier in every test so far, but it may leave the phone opening osier at every
-power-on (see [Troubleshooting](#troubleshooting)). Until that is settled, use the bootloader menu.
+with Settings → System → Power menu → Advanced restart turned on) is under test. It opened osier in
+every test so far, but it may leave the phone opening osier at every power-on (see
+[Troubleshooting](#troubleshooting)). `adb reboot recovery` takes the same path and is untested.
+Until that is settled, use the bootloader menu.
 
 ### Keys and navigation
 
