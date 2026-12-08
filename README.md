@@ -123,10 +123,11 @@ Before you start, back up the other slot's `dtbo`. The steps below assume Lineag
 swap the letters if it runs from `_b`.
 
 **Warning:** Use the warm route into fastboot (`adb reboot bootloader` from running LineageOS).
-Never run `fastboot boot` in a fastboot mode reached from power-off with the keys, or after a failed
-boot. In tests, `fastboot boot` there failed with `Booting FAILED (usb_read failed ...)` and the
-phone went on to LineageOS. The cause is unknown (issue #20). Flashing works in either kind of
-fastboot.
+Never run `fastboot boot` in a fastboot mode reached after a failed boot: in tests, the phone
+reached fastboot by itself after a failed boot, `fastboot boot` there failed with `Booting FAILED
+(usb_read failed ...)`, and the phone went on to LineageOS. The cause is unknown (issue #20).
+`fastboot boot` in a fastboot reached from power-off with the keys is untested; avoid it there too,
+as a precaution. Flashing works in either kind of fastboot.
 
 1. Reboot to fastboot, switch slots, erase the inactive slot's `dtbo`, and boot the non-recovery
    image:
