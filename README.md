@@ -104,11 +104,14 @@ The build writes these files to `out/oneplus-kebab/`:
 - `SHA256SUMS`: checksums of the files above.
 - `BUILDINFO`: the sources, patches, and tools the build used.
 
-Check the files in `out/oneplus-kebab/` before you use them:
+Check the files before you use them, then go back to the repo's top folder, where the later commands
+run:
 
 ```sh
+cd out/oneplus-kebab
 sha256sum -c SHA256SUMS            # Linux
 shasum -a 256 -c SHA256SUMS        # macOS
+cd ../..
 ```
 
 The build writes `SHA256SUMS` last. If a build stopped part way, this check fails; build again.
