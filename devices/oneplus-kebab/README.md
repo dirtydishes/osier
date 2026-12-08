@@ -105,6 +105,3 @@ overlay library refuses them ("Couldn't find 'clock_rpmh' symbol").
   Android's recovery clears it; osier writes no storage, so it can't. The way out: Power off in
   osier, the 15-second hold into fastboot, and LineageOS's recovery flashed back, which then runs
   the pending job, a factory reset included (#10).
-
-
-
