@@ -310,9 +310,16 @@ installed.
    LineageOS starts, switch off from its power menu and hold longer. If osier opens again, pick
    Power off and hold longer.
 4. **Warning:** In this fastboot, only flash and reboot. Never run `fastboot boot` here (issue #20).
-5. Flash LineageOS's recovery back as shown in [Removing osier](#removing-osier).
-6. **Warning:** If a recovery job is waiting in `misc`, LineageOS's recovery runs it at the next
-   start. If that job is a factory reset, it erases the phone's data.
+5. **Warning: read this before you flash.** A recovery job is likely waiting in `misc`. Once
+   LineageOS's recovery is back, the phone starts it at the restart after the flash, and it runs
+   that job. If the job is a factory reset, it erases the phone's data then.
+6. Flash LineageOS's recovery back. The phone is already in fastboot, so start at `getvar`:
+
+   ```sh
+   fastboot getvar current-slot          # use that letter below
+   fastboot flash recovery_a recovery_a.img
+   fastboot reboot
+   ```
 
 ### The screen froze in osier's menu or at U-Boot's prompt
 
