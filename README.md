@@ -217,15 +217,15 @@ The output must match the recovery image's line in `SHA256SUMS`.
 
 ### Limits while osier is installed
 
-**Warning:** Do not run a factory reset from Settings, `adb sideload`, or any update that goes
+**Warning:** Do not run a factory reset from Settings, `adb reboot sideload`, or any update that goes
 through recovery. Android hands those jobs to recovery by writing a `boot-recovery` message into the
 `misc` partition. Only LineageOS's own recovery clears that message, so the phone would open osier
 at every power-on and LineageOS could not start. Remove osier first if you need any of these. If you
 are already in that state, see [Troubleshooting](#troubleshooting).
 
 **Warning:** Do not use `fastboot reboot-recovery` to open osier. Qualcomm's bootloader source shows
-that this command writes the same `boot-recovery` message into `misc`, with the same result. Use
-Restart → Recovery from LineageOS instead.
+that this command writes the same `boot-recovery` message into `misc`, with the same result. Use the
+bootloader menu's **Recovery mode** instead ([Opening the menu](#opening-the-menu)).
 
 LineageOS's normal updates do not use recovery, but they do move osier aside (see
 [Troubleshooting](#troubleshooting)).
@@ -234,11 +234,21 @@ LineageOS's normal updates do not use recovery, but they do move osier aside (se
 
 ### Opening the menu
 
-1. Turn on Advanced restart once in LineageOS: Settings → System → Power menu → Advanced restart.
-2. Open the power menu, tap **Restart…**, and tap **Recovery**. Osier's menu opens.
+1. From a computer, with LineageOS running:
 
-Osier opens only this way. A plain power-on starts LineageOS, even right after a restart to recovery
-(tested).
+   ```sh
+   adb reboot bootloader
+   ```
+
+2. In the bootloader menu, move to **Recovery mode** with the volume keys and press Power. Osier's
+   menu opens (tested).
+
+After osier, a plain power-on starts LineageOS (tested).
+
+**Warning:** Restarting to recovery from LineageOS (**Restart…** → **Recovery** in the power menu,
+with Settings → System → Power menu → Advanced restart turned on) or with `adb reboot recovery` is
+under test. It opened osier in every test so far, but it may leave the phone opening osier at every
+power-on (see [Troubleshooting](#troubleshooting)). Until that is settled, use the bootloader menu.
 
 ### Keys and navigation
 
@@ -312,7 +322,7 @@ fastboot flash recovery_a recovery_a.img
 fastboot reboot
 ```
 
-Restart → Recovery then opens LineageOS's recovery again.
+**Recovery mode** then opens LineageOS's recovery again.
 
 After a LineageOS update, osier sits in the inactive slot and the active slot already has
 LineageOS's own recovery (see [Troubleshooting](#troubleshooting)): leave the active slot alone. The
@@ -323,8 +333,9 @@ of that slot's `recovery`, taken just before that install.
 
 ### LineageOS will not start; osier opens at every power-on
 
-This can happen if a factory reset, `adb sideload`, a recovery update or `fastboot reboot-recovery`
-was started while osier was installed.
+This can happen if a factory reset, `adb reboot sideload`, a recovery update or `fastboot
+reboot-recovery` was started while osier was installed, and possibly after a restart to recovery
+from LineageOS (under test).
 
 1. In osier, pick **Power off**. The phone stays off.
 2. Hold Power, Volume Up, and Volume Down together for about 15 seconds, even while the screen stays
@@ -357,7 +368,7 @@ This was seen once, a moment after the shell started from the `fastboot boot` im
 recovery, the screen stayed lit. Only the display stops: the USB shell keeps working, so type
 `reboot` or `poweroff` there. The cause is not yet known.
 
-### After a LineageOS update, Restart → Recovery opens LineageOS's recovery
+### After a LineageOS update, Recovery mode opens LineageOS's recovery
 
 This is expected, though not yet seen on a phone. A LineageOS update installs to the other slot,
 including its `recovery`, and switches to it. Osier then sits unused in the old slot. The next
