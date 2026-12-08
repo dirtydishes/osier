@@ -368,7 +368,9 @@ Keeping osier across updates automatically is planned (issue #27).
 
 ### "Enable serial console gadget" says the console is on after you pulled the cable (issue #11)
 
-This is a known wrong message. The prompt still returns to the menu after 60 seconds.
+Read from U-Boot's source, not yet seen on a phone: after the cable is pulled, the entry still says
+the console is on, and **U-Boot shell** then opens a prompt with no computer attached. The prompt
+returns to the menu after 60 seconds.
 
 ### Pulling the USB cable while the serial console is on
 
