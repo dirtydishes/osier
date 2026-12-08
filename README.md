@@ -122,6 +122,11 @@ Installing osier writes one partition and is undone with one command, so this tr
 Before you start, back up the other slot's `dtbo`. The steps below assume LineageOS runs from `_a`;
 swap the letters if it runs from `_b`.
 
+**Warning:** Skip the trial if your other slot holds a working system, such as the LineageOS build
+from before your last update. The trial was tested only on a phone whose other slot held nothing
+bootable. With a system there, what Power off does is untested, and the trial can leave that slot
+marked unbootable.
+
 **Warning:** Use the warm route into fastboot (`adb reboot bootloader` from running LineageOS).
 Never run `fastboot boot` in a fastboot mode reached after a failed boot: in tests, the phone
 reached fastboot by itself after a failed boot, `fastboot boot` there failed with `Booting FAILED
@@ -154,8 +159,6 @@ as a precaution. Flashing works in either kind of fastboot.
    later, with no key pressed. If it does not, hold Power, Volume Up, and Volume Down (see
    [Troubleshooting](#troubleshooting)).
 
-   Note: The test phone's other slot held no working system. If yours holds one, what happens at
-   Power off is untested.
 
 3. Undo both changes in that fastboot:
 
@@ -171,8 +174,7 @@ as a precaution. Flashing works in either kind of fastboot.
    **Warning:** Do not skip the undo. Otherwise the next start tries the other slot, which has no
    `dtbo` now.
 
-After the trial, slot `_b` may show as unbootable. Switching back to `_a` does not change that. On
-the test phone, `_b` held nothing bootable, so it did not matter.
+After the trial, slot `_b` may show as unbootable. Switching back to `_a` does not change that.
 
 ## Installing osier
 
