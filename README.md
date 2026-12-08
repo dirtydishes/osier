@@ -153,10 +153,12 @@ is for someone holding the phone:
 Every entry that returns shows the menu again, so the phone never sits at U-Boot's prompt, where
 its keys can't type (they send only Enter and the arrow keys). "Enable serial console gadget" waits
 up to 20 seconds for a computer on USB (U-Boot patch 0003; U-Boot alone waits for ever), then says
-whether one answered; unplugging the cable later leaves the console waiting for the computer to come
-back (patch 0004; U-Boot alone faults on its next output). "U-Boot shell" opens the prompt only once that console really started, and
-the prompt goes back to the menu after 60 seconds without a command; at the console, `setenv
-bootretry -1` keeps it. No key held at start runs anything before the menu. U-Boot always lists an "Exit" entry last;
+whether one answered. Unplugging the cable with the console on leaves the menu answering the keys,
+and the console comes back when the cable does (patches 0004 and 0005; U-Boot alone froze at the
+next redraw, seen on a KB2005 on 2026-12-07, and 0005's fix seen working there the same day).
+"U-Boot shell" opens the prompt only once that console really started, and the prompt goes back to
+the menu after 60 seconds without a command; at the console, `setenv bootretry -1` keeps it. No key
+held at start runs anything before the menu. U-Boot always lists an "Exit" entry last;
 here it shows the menu again. Nothing in the menu picks by itself, times out into an OS or
 remembers a choice: remembering would mean writing to the phone. The pages live in U-Boot's
 environment in memory only (`build/u-boot/osier-phone.env`).
