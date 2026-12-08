@@ -20,9 +20,9 @@
    bytes for each one-byte write, so each write also put 0x00 in the next register: writing a pin's
    mode register (0x40) cleared its power source (0x41) to VIN0, and the pulled-up pins read low
    from there. 0002 sends one byte. Boot images from memory after `adb reboot bootloader`: in the
-   2026-12-07 runs, `fastboot boot` failed twice when fastboot had been entered from power-off by
-   holding Volume Up, Volume Down and Power, and the phone fell back to LineageOS on its usual slot,
-   `_a`.
+   2026-12-07 runs, `fastboot boot` failed twice in a fastboot the phone reached by itself after a
+   `poweroff` with slot `_b` active, most likely after a failed boot of `_b` (no keys were pressed),
+   and the phone fell back to LineageOS on its usual slot, `_a` (#20).
 2. **The menu boots Linux and LineageOS on the 8T.** First public release. The plan puts osier in
    the active slot's `recovery` partition, so a normal power-on still starts Android and restarting
    into recovery opens the menu. U-Boot has run only with the `dtbo` partition erased, and LineageOS
