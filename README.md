@@ -166,7 +166,6 @@ as a precaution. Flashing works in either kind of fastboot.
    later, with no key pressed. If it does not, hold Power, Volume Up, and Volume Down (see
    [Troubleshooting](#troubleshooting)).
 
-
 3. Undo both changes in that fastboot:
 
    ```sh
@@ -311,9 +310,8 @@ Pick **LineageOS** in the menu, or pick **Power off** and then press Power.
 ## Removing osier
 
 Flash the `recovery` backup you took from the slot osier is in, before you installed it there, back
-to that slot. While no LineageOS update has run since the install, that is the active slot:
-
-First check the backup file's hash against the one you wrote down. Then:
+to that slot. While no LineageOS update has run since the install, that is the active slot. First
+check the backup file's hash against the one you wrote down. Then:
 
 ```sh
 adb reboot bootloader
