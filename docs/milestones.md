@@ -40,10 +40,12 @@
    these overlays alone were refused too; with `oplus,dtsi_no` and `oplus,pcb_range` also in osier's
    device tree (Linux patch 0004), osier started from `recovery_a`, both through the bootloader's
    Recovery item and through LineageOS's "Restart, Recovery", and U-Boot read the overlay's marker
-   in its device tree. That restart leaves `misc` alone. The next start, a Power and Volume Up
-   reset, went to LineageOS. **Linux: the menu's "Linux shell" booted on a KB2005 on 2026-12-07**,
-   from memory with the other slot active and its `dtbo` erased, as in milestone 1. Mainline Linux
-   v7.3 came up with a busybox shell on the screen (simpledrm and fbcon) and over USB
+   in its device tree. That restart left `misc` as it was, but `misc` already held
+   `bootonce-bootloader`, and Android's `init` writes `boot-recovery` on a restart to recovery when
+   that field is empty, so whether the route is safe is under test. The next start, a Power and
+   Volume Up reset, went to LineageOS. **Linux: the menu's "Linux shell" booted on a KB2005 on
+   2026-12-07**, from memory with the other slot active and its `dtbo` erased, as in milestone 1.
+   Mainline Linux v7.3 came up with a busybox shell on the screen (simpledrm and fbcon) and over USB
    (`/dev/cu.usbmodemosier1` on a Mac), with no storage driver, so it saw none of the phone's disks.
    Two runs: before and after review added the FIT pin and took out kexec; `/dev/mem` was already
    gone in both. After `poweroff`, with USB connected, the phone came back in fastboot mode by
@@ -58,6 +60,7 @@
 3. **The layout and installer**: three or more OSes on one phone.
 4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
 5. **More phones**: the OnePlus 8 and 8 Pro first, tested by their owners.
+
 
 
 

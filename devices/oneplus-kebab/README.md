@@ -62,10 +62,14 @@ overlay library refuses them ("Couldn't find 'clock_rpmh' symbol").
 
 ## How this phone behaves
 
-- **Opening osier.** With Advanced restart on (Settings → System → Power menu), LineageOS's Restart…
-  → Recovery opens it, and leaves `misc` alone; a plain power-on afterwards starts LineageOS. The
-  bootloader menu's "Recovery mode" item opens it too, and sets a reboot reason rather than writing
-  `misc` (Qualcomm's source).
+- **Opening osier.** The bootloader menu's "Recovery mode" item, after `adb reboot bootloader`,
+  opens it; the item sets a reboot reason rather than writing `misc` (Qualcomm's source), and a
+  plain power-on afterwards starts LineageOS. LineageOS's Restart… → Recovery (with Advanced restart
+  on: Settings → System → Power menu) opened it in every test, but every test began with
+  `bootonce-bootloader` already in `misc`'s command field. Android's `init` writes `boot-recovery`
+  there on a restart to recovery when that field is empty, as it is after LineageOS's recovery has
+  run, and that would make ABL open osier at every power-on; `adb reboot recovery` takes the same
+  path and is untested. Until a test settles it, the guide sends people through the bootloader menu.
 - **`fastboot boot` takes the warm route.** Boot from memory only in a fastboot reached with `adb
   reboot bootloader` from running LineageOS. In a fastboot reached, most likely, after a failed boot
   of the other slot, `fastboot boot` failed twice with "Booting FAILED (usb_read failed with status
@@ -91,13 +95,16 @@ overlay library refuses them ("Couldn't find 'clock_rpmh' symbol").
 ## LineageOS and `recovery`
 
 - **Updates** (expected, not yet seen). A LineageOS update installs to the other slot, its
-  `recovery` included, and switches to it: Restart → Recovery then opens LineageOS's recovery, and
-  osier sits unused in the old slot. The update after that installs to the old slot again and
-  overwrites osier. Keeping osier across updates is #27.
-- **The `misc` trap.** A factory reset from Settings, `adb sideload` or an update through recovery
-  writes `boot-recovery` into `misc`, and so does `fastboot reboot-recovery` on this ABL (Qualcomm's
-  source). ABL then starts recovery at every power-on while that message stands, and only Android's
-  recovery clears it; osier writes no storage, so it can't. The way out: Power off in osier, the
-  15-second hold into fastboot, and LineageOS's recovery flashed back, which then runs the pending
-  job, a factory reset included (#10).
+  `recovery` included, and switches to it: recovery then opens LineageOS's own, and osier sits
+  unused in the old slot. The update after that installs to the old slot again and overwrites osier.
+  Keeping osier across updates is #27.
+- **The `misc` trap.** A factory reset from Settings, `adb reboot sideload` or an update through
+  recovery writes `boot-recovery` into `misc`, and so does `fastboot reboot-recovery` on this ABL
+  (Qualcomm's source), as may a restart to recovery from LineageOS when `misc`'s command field is
+  empty (above). ABL then starts recovery at every power-on while that message stands, and only
+  Android's recovery clears it; osier writes no storage, so it can't. The way out: Power off in
+  osier, the 15-second hold into fastboot, and LineageOS's recovery flashed back, which then runs
+  the pending job, a factory reset included (#10).
+
+
 
