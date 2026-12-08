@@ -323,8 +323,8 @@ of that slot's `recovery`, taken just before that install.
 
 ### LineageOS will not start; osier opens at every power-on
 
-This can happen if a factory reset, `adb sideload`, or recovery update was started while osier was
-installed.
+This can happen if a factory reset, `adb sideload`, a recovery update or `fastboot reboot-recovery`
+was started while osier was installed.
 
 1. In osier, pick **Power off**. The phone stays off.
 2. Hold Power, Volume Up, and Volume Down together for about 15 seconds, even while the screen stays
