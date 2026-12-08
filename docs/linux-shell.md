@@ -36,8 +36,6 @@ U-Boot saves it as `prevbl_initrd_start_addr`, and the entry runs `bootm` on it.
   SHA-256 for any part, if the FIT outgrows 40 MiB (ABL loads it into a fixed region with U-Boot and
   the device tree), or if either image outgrows 96 MiB, the size of the 8T's `boot` partition.
 
-
-
 ## Changing the kernel or initramfs
 
 - Kernel settings: `build/linux/osier.config` for every device, a device's `linux.config` for one.
@@ -49,4 +47,3 @@ U-Boot saves it as `prevbl_initrd_start_addr`, and the entry runs `bootm` on it.
   list too, on purpose.
 - The kernel version is the device's Linux pin; see [build.md](build.md#pins).
 - The command line and FIT pin are fixed in `build/u-boot/check-env.sh`; see [menu.md](menu.md).
-

@@ -57,6 +57,3 @@ The menu and its safety settings sit in four places, which change together in on
   U-Boot's final `.config`, for the same reason.
 
 A change to what the menu shows or does also changes the user guide in `README.md`.
-
-
-
