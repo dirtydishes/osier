@@ -9,7 +9,7 @@ On the OnePlus 8T today, the menu offers three choices for a person holding the 
 Linux shell, and Power off. More OSes come in later milestones; they are not here yet.
 
 Osier sits in the phone's `recovery` partition, replacing LineageOS's own recovery. A normal
-power-on still starts LineageOS. Restarting into recovery opens osier's menu instead. The phone's
+power-on still starts LineageOS. Picking **Recovery mode** in the bootloader menu opens osier's menu instead. The phone's
 own bootloader (ABL) still runs first, and fastboot stays as the way back.
 
 ### Supported hardware
