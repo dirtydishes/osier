@@ -68,8 +68,8 @@ Back up these partitions before you write anything to the phone, and keep the ba
    `persist` (sensor and fingerprint calibration) and the modem partitions `modemst1`, `modemst2`,
    `fsg`, and `fsc` (which hold the phone's IMEI). Osier does not write these partitions. They are
    the only copies of your phone's own calibration and modem data, and a full restore tool puts back
-   stock images, not these. The modem can rewrite its partitions while the phone runs, so if a
-   modem partition's two hashes differ, pull it again.
+   stock images, not these. The modem can rewrite its partitions while the phone runs, so if a modem
+   partition's two hashes differ, pull it again.
 
    **Warning:** The modem backups identify your phone. Keep them private.
 
@@ -217,11 +217,11 @@ The output must match the recovery image's line in `SHA256SUMS`.
 
 ### Limits while osier is installed
 
-**Warning:** Do not run a factory reset from Settings, `adb reboot sideload`, or any update that goes
-through recovery. Android hands those jobs to recovery by writing a `boot-recovery` message into the
-`misc` partition. Only LineageOS's own recovery clears that message, so the phone would open osier
-at every power-on and LineageOS could not start. Remove osier first if you need any of these. If you
-are already in that state, see [Troubleshooting](#troubleshooting).
+**Warning:** Do not run a factory reset from Settings, `adb reboot sideload`, or any update that
+goes through recovery. Android hands those jobs to recovery by writing a `boot-recovery` message
+into the `misc` partition. Only LineageOS's own recovery clears that message, so the phone would
+open osier at every power-on and LineageOS could not start. Remove osier first if you need any of
+these. If you are already in that state, see [Troubleshooting](#troubleshooting).
 
 **Warning:** Do not use `fastboot reboot-recovery` to open osier. Qualcomm's bootloader source shows
 that this command writes the same `boot-recovery` message into `misc`, with the same result. Use the
