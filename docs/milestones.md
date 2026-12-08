@@ -51,12 +51,13 @@
    gone in both. After `poweroff`, with USB connected, the phone came back in fastboot mode by
    itself. **The recovery image with the Linux shell ran on a KB2005 on 2026-12-07 and 2026-12-08**,
    in a test session and then an install session: osier opened only on LineageOS's Restart →
-   Recovery, and a plain power-on after it started LineageOS; the menu worked on the keys alone; the
-   Linux shell started from both images; and Power, Volume Up and Volume Down held for about 15
-   seconds from power-off reached fastboot. Under the recovery design the "LineageOS" entry is a
-   restart, and it started LineageOS; osier starting LineageOS itself is a later goal. Since
-   2026-12-08 the reference phone keeps osier, built at `7e298e6`, in `recovery_a`. Once, the Linux
-   shell's screen went dark a moment after it started (#29).
+   Recovery (with `misc`'s command field already filled), and a plain power-on after it started
+   LineageOS; the menu worked on the keys alone; the Linux shell started from both images; and
+   Power, Volume Up and Volume Down held for about 15 seconds from power-off reached fastboot. Under
+   the recovery design the "LineageOS" entry is a restart, and it started LineageOS; osier starting
+   LineageOS itself is a later goal. Since 2026-12-08 the reference phone keeps osier, built at
+   `7e298e6`, in `recovery_a`. Once, the Linux shell's screen went dark a moment after it started
+   (#29).
 3. **The layout and installer**: three or more OSes on one phone.
 4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
 5. **More phones**: the OnePlus 8 and 8 Pro first, tested by their owners.
