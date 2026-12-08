@@ -144,6 +144,11 @@ as a precaution. Flashing works in either kind of fastboot.
    Use `u-boot-oneplus-kebab.img` here, not the recovery image. Fastboot prints `Booting OKAY` and
    osier's menu appears on the screen.
 
+   **Warning:** During the trial, leave osier only by **Power off** in the menu or `poweroff` in the
+   Linux shell. The **LineageOS** entry and `reboot` restart the phone into slot `_b`, which now has
+   no `dtbo`; that path is untested. The highlight starts on **LineageOS**, so move it before you
+   press Power.
+
 2. When you are done, pick **Power off** in the menu (or type `poweroff` in the Linux shell). In
    tests, with slot `_b` active, the phone came back in fastboot mode by itself about 5 seconds
    later, with no key pressed. If it does not, hold Power, Volume Up, and Volume Down (see
