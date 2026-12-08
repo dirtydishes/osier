@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: osier <build@osier.invalid>
+Date: Mon, 7 Dec 2026 20:20:00 -0500
+Subject: [PATCH] usb: gadget: f_acm: stop waiting for a host that stopped
+ taking output
+
+__acm_tx() queues one transfer at a time and, while the last one is out,
+loops until it completes. On a OnePlus 8T (2026-12-07), pulling the USB
+cable with the console on froze U-Boot at the next screen redraw: no
+disconnect event arrived, so the transfer never completed and the loop
+never ended.
+
+Wait at most 100 ms for the last transfer. After that, leave the output
+in tx_buf, whose oldest bytes are overwritten when it fills, and don't
+wait again until a transfer completes or the host sets the function up
+again.
+---
+ drivers/usb/gadget/f_acm.c | 23 ++++++++++++++++++++++-
+ 1 file changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/usb/gadget/f_acm.c b/drivers/usb/gadget/f_acm.c
+index 53b8a7d..3c6418a 100644
+--- a/drivers/usb/gadget/f_acm.c
++++ b/drivers/usb/gadget/f_acm.c
+@@ -28,6 +28,8 @@
+ #define REQ_SIZE_MAX	512
+ /* How long the console waits for a USB host before it gives up. */
+ #define ACM_HOST_WAIT_MS	20000
++/* How long output waits for the host to take the last transfer. */
++#define ACM_TX_WAIT_MS		100
+ 
+ struct f_acm {
+ 	int ctrl_id;
+@@ -42,6 +44,8 @@ struct f_acm {
+ 
+ 	bool connected;
+ 	bool tx_on;
++	/* The host stopped taking output: don't wait for it again until it does. */
++	bool tx_stalled;
+ 
+ 	circbuf_t rx_buf;
+ 	circbuf_t tx_buf;
+@@ -290,6 +294,7 @@ static void acm_tx_complete(struct usb_ep *ep, struct usb_request *req)
+ 	struct f_acm *f_acm = req->context;
+ 
+ 	f_acm->tx_on = true;
++	f_acm->tx_stalled = false;
+ }
+ 
+ static void acm_rx_complete(struct usb_ep *ep, struct usb_request *req)
+@@ -387,6 +392,7 @@ static int acm_set_alt(struct usb_function *f, unsigned int intf, unsigned int a
+ 		acm_start_data(f_acm, gadget);
+ 		f_acm->connected = true;
+ 		f_acm->tx_on = true;
++		f_acm->tx_stalled = false;
+ 		return 0;
+ 	}
+ 
+@@ -483,6 +489,7 @@ static void acm_disable(struct usb_function *f)
+ 	 */
+ 	f_acm->connected = false;
+ 	f_acm->tx_on = false;
++	f_acm->tx_stalled = false;
+ 	f_acm->handshake_bits = 0;
+ }
+ 
+@@ -506,6 +513,7 @@ static struct usb_gadget_strings *acm_strings[] = {
+ 
+ static void __acm_tx(struct f_acm *f_acm)
+ {
++	ulong start = get_timer(0);
+ 	int len, ret;
+ 
+ 	do {
+@@ -518,8 +526,21 @@ static void __acm_tx(struct f_acm *f_acm)
+ 		if (!f_acm->req_in)
+ 			break;
+ 
+-		if (!f_acm->tx_on)
++		/*
++		 * The last transfer is still out. A cable pulled with no
++		 * disconnect event, or a host that stopped reading, would leave
++		 * it out for ever: after ACM_TX_WAIT_MS, leave the output in
++		 * tx_buf (the oldest is overwritten when it fills) and stop
++		 * waiting until the transfer completes.
++		 */
++		if (!f_acm->tx_on) {
++			if (f_acm->tx_stalled ||
++			    get_timer(start) > ACM_TX_WAIT_MS) {
++				f_acm->tx_stalled = true;
++				break;
++			}
+ 			continue;
++		}
+ 
+ 		len = buf_pop(&f_acm->tx_buf, f_acm->req_in->buf, REQ_SIZE_MAX);
+ 		if (!len)
+-- 
+2.56.1
+
