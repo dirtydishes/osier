@@ -19,7 +19,7 @@ again.
  1 file changed, 22 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/usb/gadget/f_acm.c b/drivers/usb/gadget/f_acm.c
-index 53b8a7d..3c6418a 100644
+index 7c4753b..5857d70 100644
 --- a/drivers/usb/gadget/f_acm.c
 +++ b/drivers/usb/gadget/f_acm.c
 @@ -28,6 +28,8 @@
@@ -48,7 +48,7 @@ index 53b8a7d..3c6418a 100644
  }
  
  static void acm_rx_complete(struct usb_ep *ep, struct usb_request *req)
-@@ -387,6 +392,7 @@ static int acm_set_alt(struct usb_function *f, unsigned int intf, unsigned int a
+@@ -389,6 +394,7 @@ static int acm_set_alt(struct usb_function *f, unsigned int intf, unsigned int a
  		acm_start_data(f_acm, gadget);
  		f_acm->connected = true;
  		f_acm->tx_on = true;
@@ -56,7 +56,7 @@ index 53b8a7d..3c6418a 100644
  		return 0;
  	}
  
-@@ -483,6 +489,7 @@ static void acm_disable(struct usb_function *f)
+@@ -485,6 +491,7 @@ static void acm_disable(struct usb_function *f)
  	 */
  	f_acm->connected = false;
  	f_acm->tx_on = false;
@@ -64,7 +64,7 @@ index 53b8a7d..3c6418a 100644
  	f_acm->handshake_bits = 0;
  }
  
-@@ -506,6 +513,7 @@ static struct usb_gadget_strings *acm_strings[] = {
+@@ -508,6 +515,7 @@ static struct usb_gadget_strings *acm_strings[] = {
  
  static void __acm_tx(struct f_acm *f_acm)
  {
@@ -72,7 +72,7 @@ index 53b8a7d..3c6418a 100644
  	int len, ret;
  
  	do {
-@@ -518,8 +526,21 @@ static void __acm_tx(struct f_acm *f_acm)
+@@ -520,8 +528,21 @@ static void __acm_tx(struct f_acm *f_acm)
  		if (!f_acm->req_in)
  			break;
  

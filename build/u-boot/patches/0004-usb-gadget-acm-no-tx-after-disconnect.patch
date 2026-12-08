@@ -15,33 +15,37 @@ their requests. Two things went wrong on the way:
   then read req_in->buf: unplugging the cable with a terminal open faulted
   U-Boot on its next output, and with PANIC_HANG the phone stopped there.
 
-Requeue an OUT request only when it completed without error. Clear
+Don't requeue an OUT request the endpoint handed back with -ESHUTDOWN; any
+other error, such as -ECONNRESET after a bus error, leaves the endpoint up,
+so that request goes back in the queue as before. Clear
 connected, tx_on and the handshake bits in acm_disable(), so output waits
 in tx_buf until acm_set_alt() sets the function up again, and stop
 __acm_tx() whenever req_in is gone.
 ---
- drivers/usb/gadget/f_acm.c | 19 +++++++++++++++++++
- 1 file changed, 19 insertions(+)
+ drivers/usb/gadget/f_acm.c | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
 
 diff --git a/drivers/usb/gadget/f_acm.c b/drivers/usb/gadget/f_acm.c
-index 3a86f24..53b8a7d 100644
+index 3a86f24..7c4753b 100644
 --- a/drivers/usb/gadget/f_acm.c
 +++ b/drivers/usb/gadget/f_acm.c
-@@ -296,6 +296,13 @@ static void acm_rx_complete(struct usb_ep *ep, struct usb_request *req)
+@@ -296,6 +296,15 @@ static void acm_rx_complete(struct usb_ep *ep, struct usb_request *req)
  {
  	struct f_acm *f_acm = req->context;
  
 +	/*
 +	 * The endpoint is going away (-ESHUTDOWN while acm_disable() disables
 +	 * it): queued again, the request would be handed back again, for ever.
++	 * Any other error (-ECONNRESET after a bus error) leaves the endpoint
++	 * up, so the request goes back in the queue, as before.
 +	 */
-+	if (req->status)
++	if (req->status == -ESHUTDOWN)
 +		return;
 +
  	buf_push(&f_acm->rx_buf, req->buf, req->actual);
  
  	/* Queue RX req again */
-@@ -469,6 +476,14 @@ static void acm_disable(struct usb_function *f)
+@@ -469,6 +478,14 @@ static void acm_disable(struct usb_function *f)
  		usb_ep_free_request(f_acm->ep_in, f_acm->req_in);
  		f_acm->req_in = NULL;
  	}
@@ -56,7 +60,7 @@ index 3a86f24..53b8a7d 100644
  }
  
  /* static strings, in UTF-8 */
-@@ -499,6 +514,10 @@ static void __acm_tx(struct f_acm *f_acm)
+@@ -499,6 +516,10 @@ static void __acm_tx(struct f_acm *f_acm)
  		if (!(f_acm->handshake_bits & ACM_CTRL_DTR))
  			break;
  
