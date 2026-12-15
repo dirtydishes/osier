@@ -80,9 +80,10 @@ overlay library refuses them ("Couldn't find 'clock_rpmh' symbol").
   about 15 seconds, even while the screen stays black, then let go of all three. Shorter holds
   showed fastboot for about a second, then LineageOS started (#19). In that fastboot, flash and
   reboot only.
-- **A frozen screen.** Power and Volume Up held together reset the phone, at U-Boot's prompt and at
-  a frozen menu; LineageOS started. Power alone and Power with Volume Down did nothing seen. Under
-  the Linux shell this reset is untested.
+- **A frozen screen.** With osier in recovery, holding Power and Volume Up together reset the
+  phone at U-Boot's prompt and at a frozen menu. LineageOS started. Power alone and Power with
+  Volume Down had no visible effect. The reset is untested during a trial and under Linux.
+  [Trial instructions](../../README.md#undo-the-trial) cover the return to LineageOS.
 - **`poweroff`, by slot.** With `_a` (LineageOS's slot) active, the phone stays off until Power is
   pressed, then starts LineageOS (seen from U-Boot's Power off). With `_b` active, holding nothing
   bootable and its `dtbo` erased, the phone came back in fastboot by itself about 5 seconds later,

@@ -138,8 +138,10 @@ Skip the trial unless you know the other slot has no working system. A previous 
 may still live there after an update. In tests the other slot held nothing bootable.
 A trial can leave that slot marked unbootable.
 
-Back up the other slot's `dtbo` [as above](#back-up-the-phone) and check its hash against the
-partition now. These steps assume LineageOS runs from `_a`. Swap the letters if it runs from `_b`.
+In this session's [backup folder](#back-up-the-phone), confirm you have the other slot's
+`dtbo` backup and check its hash against the partition now. If you skipped that backup, make
+it there first. Return to the repo root for the trial. These steps assume LineageOS runs from
+`_a`. Swap the letters if it runs from `_b`.
 Read [how to undo the trial](#undo-the-trial) first. Run one command at a time and check the
 result before continuing.
 
@@ -181,9 +183,9 @@ fastboot erase dtbo_b && fastboot boot out/oneplus-kebab/u-boot-oneplus-kebab.im
 
 On success, fastboot prints `Booting OKAY` and the menu appears. When finished, pick **Power off**
 or type `poweroff` in Linux. With USB connected, the test phone returned to fastboot on its own
-after about five seconds. If neither fastboot nor Android returns, stop and seek help. The
-three-key hold from power-off is untested on the trial slot. A short hold can start the active
-slot instead of staying in fastboot (issue #19).
+after about five seconds. If neither fastboot nor Android returns, stop and
+[ask for help](#report-a-test). The three-key hold from power-off is untested on the trial slot.
+A short hold can start the active slot instead of staying in fastboot (issue #19).
 
 ### Undo the trial
 
@@ -210,11 +212,12 @@ fastboot getvar current-slot
 ```
 
 If the switch fails or you cannot confirm the original slot (`a` here), do not reboot. Stop
-and seek help. Otherwise, use `fastboot reboot` to start LineageOS.
+and [ask for help](#report-a-test). Otherwise, use `fastboot reboot` to start LineageOS.
 
 **Incomplete repair.** Starting the original slot with the other slot's overlay missing is an
 untested fallback. The original slot has its own intact `dtbo`. Keep the trial slot inactive.
 Before another trial or a system update, recover the verified backup and complete the restore.
+If you have no verified copy, leave the trial slot inactive and [ask for help](#report-a-test).
 Switching back does not clear an unbootable flag on the trial slot.
 
 ## Installing osier
@@ -414,8 +417,8 @@ from LineageOS (under test).
 ### The screen froze in osier's menu or at U-Boot's prompt
 
 **During a trial**, use **Power off** if the menu responds. If U-Boot stays frozen, stop and
-seek help. There is no tested way out of a frozen trial. A key reset with the trial slot active
-and its `dtbo` missing is untested. If fastboot or Android returns on its own,
+[ask for help](#report-a-test). There is no tested way out of a frozen trial. A key reset
+with the trial slot active and its `dtbo` missing is untested. If fastboot or Android returns,
 [undo the trial](#undo-the-trial).
 
 **After installation**, Power and Volume Up together reset a frozen U-Boot. This key combination
