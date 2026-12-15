@@ -5,6 +5,8 @@ preview. The first step is to share the source for the experimental OnePlus 8T m
 [guide](../README.md) covers the tested model, backups, trial, installation, removal and
 [test reports](../README.md#report-a-test). See the [licence](../README.md#licence) for terms.
 
+The GitHub account `osier` belongs to someone else. The mirror uses `dirtydishes/osier`.
+
 ## Before opening the source
 
 - Finish the name check below. A custom domain is optional.
@@ -31,9 +33,9 @@ licences and notices for every included component first.
 
 On 2026-12-15 a [USPTO search](https://tmsearch.uspto.gov/) for the word `OSIER` returned
 12 records. Five had exactly that name. Three of those were live, covering bags and clothing,
-skin care, and accessories and stationery. None of the results listed boot software.
-[US registration 6087643](https://tsdr.uspto.gov/statusview/sn79262111) includes phone and
-laptop cases in class 9. WIPO also lists Benelux application 1392828 in its
+skin care, and accessories and stationery. None of the results listed boot software. The
+accessories mark, [US registration 6087643](https://tsdr.uspto.gov/statusview/sn79262111), includes
+phone and laptop cases in class 9. WIPO also lists Benelux application 1392828 in its
 [international record](https://www.wipo.int/madrid/monitor/en/showData.jsp?ID=ROM.1474988).
 
 **Open** — check EU trade marks through [TMview](https://www.tmdn.org/tmview/) or EUIPO.

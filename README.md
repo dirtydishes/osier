@@ -4,9 +4,9 @@ Osier is an **experimental boot menu for the OnePlus 8T**. It uses U-Boot and th
 Build it from source. There are no prebuilt images or releases yet.
 
 **Read this first.** Even the optional trial erases a partition. Installation replaces LineageOS
-recovery. Read [how to get back](#removing-osier) and
-[what to avoid](#limits-while-osier-is-installed) before writing anything. Keep your backups off
-the phone.
+recovery. Before writing anything, read how to [undo the trial](#undo-the-trial) or
+[remove osier](#removing-osier) and [what to avoid](#limits-while-osier-is-installed).
+Keep your backups off the phone.
 
 ## What osier does today
 
@@ -40,9 +40,10 @@ You need all of the following:
 
 ### Back up the phone
 
-Save your personal data separately. The partition backups below do not include it. Use a fresh
-folder outside the repo for each backup. The commands overwrite files of the same name. Keep
-the backups off the phone and use the matching files from that folder when you restore.
+Save your personal data separately. The partition backups below do not include it. Create a
+fresh folder on the computer outside the repo for each backup session. Use `cd` to enter it
+before running these commands. They overwrite files of the same name. Keep this session's
+backups together for the restore.
 
 1. Find the active slot:
 
