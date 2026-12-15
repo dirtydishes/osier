@@ -531,8 +531,11 @@ The menu keeps answering the keys, and the console comes back when you plug the 
 
 ## Contributing
 
-Development happens on [the project forge][forge]. GitHub mirrors the source. Use the
-[issue tracker][issues] on the forge for questions, bugs and proposals.
+The [project forge][forge] hosts development and the [original issues][issues] linked in this
+guide. If you don't have a forge account, use [GitHub Issues][reports] on the
+[GitHub mirror][mirror] for questions, bugs and proposals. The forge doesn't offer public
+sign-up. When referring to a forge issue on GitHub, paste its full link so the number points
+to the right place.
 
 **No phone required.** [Build the images](#building-the-image), check the hashes and report
 anything you had to work out for yourself. A guide fix that saves the next person a guess
@@ -548,24 +551,27 @@ show which files must change together.
 
 **Sending a patch**
 
-1. Fork the project on the forge and create a branch for your change.
+1. Fork [the mirror][mirror] or, if you have a forge account, [the main repository][forge].
+   Create a branch for your change.
 2. [Build and check the images](#building-the-image). Update this guide if the phone behaves
    differently. For a port, start with [device profiles](docs/build.md#devices). For kernel
    or U-Boot patches, read the [upstream policy](docs/upstream.md) first.
-3. Open a pull request against `main`. Describe the change, what you verified and what remains
-   untested. Keep logs, dumps and device identifiers private.
+3. On GitHub, open an [issue][reports] with a link to the commit in your fork. On the project
+   forge, open a pull request against `main`. Choose one route. Describe the change, what you
+   verified and what remains untested. Keep logs, dumps and device identifiers private.
 
 [forge]: https://git.dirtydishes.dev/dirtydishes/osier
 [issues]: https://git.dirtydishes.dev/dirtydishes/osier/issues
+[mirror]: https://github.com/dirtydishes/osier
+[reports]: https://github.com/dirtydishes/osier/issues
 [menu]: build/u-boot/osier-phone.env
 [console]: https://git.dirtydishes.dev/dirtydishes/osier/issues/12
 [screen]: https://git.dirtydishes.dev/dirtydishes/osier/issues/29
 
 ## Report a test
 
-If you already ran osier, copy this form into an issue on the
-[project tracker](https://git.dirtydishes.dev/dirtydishes/osier/issues). Keep logs, dumps,
-backups, serial numbers and IMEIs private.
+If you already ran osier, copy this form into [GitHub Issues][reports] or the
+[project tracker][issues]. Keep logs, dumps, backups, serial numbers and IMEIs private.
 
 ```text
 - Phone model code
