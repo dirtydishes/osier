@@ -1,23 +1,64 @@
 # Osier
 
-Osier is an **experimental boot menu for the OnePlus 8T**. It uses U-Boot and the phone's keys.
-Build it from source. There are no prebuilt images or releases yet.
+**Boot mainline Linux on your OnePlus 8T. Keep LineageOS as your everyday OS.**
 
-**Read this first.** Even the optional trial erases a partition. Installation replaces LineageOS
-recovery. Before writing anything, read how to [undo the trial](#undo-the-trial) or
-[remove osier](#removing-osier) and [what to avoid](#limits-while-osier-is-installed).
-Keep your backups off the phone.
+**Early experimental preview** · Source only · Tested on one OnePlus 8T (KB2005)
 
-## What osier does today
+Osier is a U-Boot menu that lives in the phone's recovery partition. After installation,
+a normal power-on still starts LineageOS. Choose **Recovery mode** in the bootloader menu
+to open osier. Highlight **Linux shell** with the volume keys and press Power. The phone boots
+Linux from RAM.
 
-On the OnePlus 8T today, the menu offers three choices for a person holding the phone: LineageOS, a
-Linux shell, and Power off. More OSes come in later milestones; they are not here yet.
+The kernel log scrolls past on the phone. Plug in a computer and you can type at the BusyBox
+prompt over [USB serial](#the-linux-shell). Here's an example from the 8T build.
 
-Osier sits in the phone's `recovery` partition, replacing LineageOS's own recovery. A normal
-power-on still starts LineageOS. Picking **Recovery mode** in the bootloader menu opens osier's menu
-instead. The phone's own bootloader (ABL) still runs first, and fastboot stays as the way back.
+```console
+osier:~# uname -r
+7.3.0-osier+
+```
 
-### Supported hardware
+You can explore the kernel's view of the hardware in `/proc` and `/sys`. Even the root shell
+can't see the phone's disks because this kernel has no driver for them.
+
+This is the first step toward running several operating systems on one phone. Today, Linux
+boots to a shell with no desktop, touch input or Wi-Fi. On an installed system, the **LineageOS**
+entry restarts the phone into its active slot. The phone's own bootloader (ABL) still starts
+Android and provides fastboot for recovery.
+
+[Build without a phone](#building-the-image) · [Roadmap](#milestones-and-roadmap) ·
+[Contribute](#contributing) · [Troubleshooting](#troubleshooting)
+
+> **Before you touch the phone**
+>
+> Installation replaces LineageOS recovery. Even the optional trial erases a partition.
+> Start with [requirements and backups](#before-you-start). Read how to
+> [undo the trial](#undo-the-trial) or [remove osier](#removing-osier) and
+> [what to avoid](#limits-while-osier-is-installed). Keep your backups off the phone.
+
+## Milestones and roadmap
+
+The goal is to choose between LineageOS, a full Linux system and another Android ROM on one
+phone. The first two milestones show what works on our test device. The rest are plans.
+
+| Milestone | Status | What it means |
+|---|---|---|
+| 1. U-Boot | Tested | Boot from memory, use the screen and keys and open a USB console. |
+| 2. Recovery menu | Early preview | Start Linux from RAM or restart into LineageOS. |
+| 3. Installer | Planned | Make space for three or more operating systems on one phone. |
+| 4. Second Android ROM | Planned | Give each Android system its own data partition. |
+| 5. More phones | Planned | Start with the OnePlus 8 and 8 Pro. |
+
+A full Linux system needs [somewhere to keep its files][linux-root]. Even starting the phone's
+storage driver writes device settings. [How should Linux access storage?][linux-storage] That's
+an open design question for anyone interested in the [safety rules](#the-safety-promise).
+
+Read the [milestone test results](docs/milestones.md) or the [project brief](docs/brief.md)
+for the longer-term design.
+
+[linux-root]: https://git.dirtydishes.dev/dirtydishes/osier/issues/23
+[linux-storage]: https://git.dirtydishes.dev/dirtydishes/osier/issues/22
+
+## Supported hardware
 
 | Phone | Status |
 |---|---|
@@ -26,6 +67,9 @@ instead. The phone's own bootloader (ABL) still runs first, and fastboot stays a
 | OnePlus 8 and 8 Pro | Planned. No builds yet |
 
 ## Before you start
+
+These requirements apply to using osier on a phone. To build on a computer, skip to
+[Building the image](#building-the-image).
 
 You need all of the following:
 
@@ -85,7 +129,15 @@ backups together for the restore.
 
 ## Building the image
 
-Return to the root of the osier repository to build the image.
+You can build and check both images with the phone disconnected. You need Git and a running
+Docker or Podman installation. For a fresh checkout, run these commands.
+
+```sh
+git clone https://git.dirtydishes.dev/dirtydishes/osier.git
+cd osier
+```
+
+If you already have a checkout, start at its root. Run this command with Docker.
 
 ```sh
 ./build.sh oneplus-kebab
@@ -125,6 +177,9 @@ cd ../..
 ```
 
 The build writes `SHA256SUMS` last. If a build stopped part way, this check fails; build again.
+
+If you only wanted to build, you're done. To use an image on the phone, complete the
+[backup steps](#back-up-the-phone) first.
 
 ## Trying osier without installing (optional)
 
@@ -470,6 +525,38 @@ The menu keeps answering the keys, and the console comes back when you plug the 
 - The build checks U-Boot's config and menu, the Linux config, and the shell's contents, and fails
   if these safety settings are missing from the image.
 - Installing and removing osier are writes you make yourself, with fastboot.
+
+## Contributing
+
+Development happens on [the project forge][forge]. GitHub mirrors the source. Use the
+[issue tracker][issues] on the forge for questions, bugs and proposals.
+
+**No phone required.** [Build the images](#building-the-image), check the hashes and report
+anything you had to work out for yourself. A guide fix that saves the next person a guess
+makes a good first pull request.
+
+**Want to work on the menu?** Follow **Linux shell** from the [menu entries][menu] to the
+[Linux boot sequence](docs/linux-shell.md). For a small change, look at
+[how long the serial console message stays visible][console]. The [menu checks](docs/menu.md)
+show which files must change together.
+
+**Already tried osier?** [Report what happened](#report-a-test). If the screen went dark,
+[issue #29][screen] tracks that problem. Say whether the USB shell still answered.
+
+**Sending a patch**
+
+1. Fork the project on the forge and create a branch for your change.
+2. [Build and check the images](#building-the-image). Update this guide if the phone behaves
+   differently. For a port, start with [device profiles](docs/build.md#devices). For kernel
+   or U-Boot patches, read the [upstream policy](docs/upstream.md) first.
+3. Open a pull request against `main`. Describe the change, what you verified and what remains
+   untested. Keep logs, dumps and device identifiers private.
+
+[forge]: https://git.dirtydishes.dev/dirtydishes/osier
+[issues]: https://git.dirtydishes.dev/dirtydishes/osier/issues
+[menu]: build/u-boot/osier-phone.env
+[console]: https://git.dirtydishes.dev/dirtydishes/osier/issues/12
+[screen]: https://git.dirtydishes.dev/dirtydishes/osier/issues/29
 
 ## Report a test
 
