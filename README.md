@@ -5,9 +5,9 @@
 **Early experimental preview** · Source only · Tested on one OnePlus 8T (KB2005)
 
 Osier is a U-Boot menu that lives in the phone's recovery partition. After installation,
-a normal power-on still starts LineageOS. Choose **Recovery mode** in the bootloader menu
-to open osier. Highlight **Linux shell** with the volume keys and press Power. The phone boots
-Linux from RAM.
+a normal power-on still starts LineageOS. To open osier, use the bootloader's
+[Recovery mode](#opening-the-menu). Highlight **Linux shell** with the volume keys and press
+Power. The phone boots Linux from RAM.
 
 The kernel log scrolls past on the phone. Plug in a computer and you can type at the BusyBox
 prompt over [USB serial](#the-linux-shell). Here's an example from the 8T build.
@@ -23,7 +23,7 @@ can't see the phone's disks because this kernel has no driver for them.
 This is the first step toward running several operating systems on one phone. Today, Linux
 boots to a shell with no desktop, touch input or Wi-Fi. On an installed system, the **LineageOS**
 entry restarts the phone into its active slot. The phone's own bootloader (ABL) still starts
-Android and provides fastboot for recovery.
+Android. You can use fastboot to put LineageOS recovery back.
 
 [Build without a phone](#building-the-image) · [Roadmap](#milestones-and-roadmap) ·
 [Contribute](#contributing) · [Troubleshooting](#troubleshooting)
@@ -42,7 +42,7 @@ phone. The first two milestones show what works on our test device. The rest are
 
 | Milestone | Status | What it means |
 |---|---|---|
-| 1. U-Boot | Tested | Boot from memory, use the screen and keys and open a USB console. |
+| 1. U-Boot | Tested | The menu runs from memory. The trial erases the other slot’s `dtbo`. |
 | 2. Recovery menu | Early preview | Start Linux from RAM or restart into LineageOS. |
 | 3. Installer | Planned | Make space for three or more operating systems on one phone. |
 | 4. Second Android ROM | Planned | Give each Android system its own data partition. |
@@ -341,8 +341,11 @@ These steps assume you installed osier and finished any trial.
    adb reboot bootloader
    ```
 
-2. In the bootloader menu, move to **Recovery mode** with the volume keys and press Power. Osier's
-   menu opens (tested).
+2. In the bootloader menu, move to **Recovery mode** with the volume keys and press Power.
+
+This route opened osier on an earlier recovery build. We haven't repeated that test on the
+[current test build](docs/milestones.md). Use the bootloader menu because restarting to
+recovery from Android can leave a pending recovery command.
 
 After osier, a plain power-on starts LineageOS (tested).
 
