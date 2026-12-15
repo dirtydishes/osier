@@ -42,7 +42,7 @@ phone. The first two milestones show what works on our test device. The rest are
 
 | Milestone | Status | What it means |
 |---|---|---|
-| 1. U-Boot | Tested | The menu runs from memory. The trial erases the other slot’s `dtbo`. |
+| 1. U-Boot | Tested | Screen, keys and USB work. The [trial][trial] erases `dtbo`. |
 | 2. Recovery menu | Early preview | Start Linux from RAM or restart into LineageOS. |
 | 3. Installer | Planned | Make space for three or more operating systems on one phone. |
 | 4. Second Android ROM | Planned | Give each Android system its own data partition. |
@@ -55,6 +55,7 @@ an open design question for anyone interested in the [safety rules](#the-safety-
 Read the [milestone test results](docs/milestones.md) or the [project brief](docs/brief.md)
 for the longer-term design.
 
+[trial]: #trying-osier-without-installing-optional
 [linux-root]: https://git.dirtydishes.dev/dirtydishes/osier/issues/23
 [linux-storage]: https://git.dirtydishes.dev/dirtydishes/osier/issues/22
 
@@ -539,7 +540,7 @@ to the right place.
 
 **No phone required.** [Build the images](#building-the-image), check the hashes and report
 anything you had to work out for yourself. A guide fix that saves the next person a guess
-makes a good first pull request.
+makes a good first contribution.
 
 **Want to work on the menu?** Follow **Linux shell** from the [menu entries][menu] to the
 [Linux boot sequence](docs/linux-shell.md). For a small change, look at

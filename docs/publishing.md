@@ -17,7 +17,9 @@ The GitHub account `osier` belongs to someone else. The mirror uses `dirtydishes
   tested build. Recheck the guide against the [phone tests](milestones.md).
 - Get the maintainer's approval before changing visibility on either forge. Keep the primary
   repository and the GitHub mirror private until then. After approval and publication, verify
-  that a signed-out reader can find the guide, clone the right branch and reach the issue tracker.
+  that a signed-out reader can find the guide and clone the right branch. Follow the
+  [contribution steps](../README.md#contributing) without a forge account. Check that GitHub
+  Issues on the mirror accepts reports and links to patches without posting a test issue.
 
 ## Later releases
 
