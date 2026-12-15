@@ -56,8 +56,8 @@ Read the [milestone test results](docs/milestones.md) or the [project brief](doc
 for the longer-term design.
 
 [trial]: #trying-osier-without-installing-optional
-[linux-root]: https://git.dirtydishes.dev/dirtydishes/osier/issues/23
-[linux-storage]: https://git.dirtydishes.dev/dirtydishes/osier/issues/22
+[linux-root]: https://github.com/dirtydishes/osier/issues/13
+[linux-storage]: https://github.com/dirtydishes/osier/issues/12
 
 ## Supported hardware
 
@@ -134,7 +134,7 @@ You can build and check both images with the phone disconnected. You need Git an
 Docker or Podman installation. For a fresh checkout, run these commands.
 
 ```sh
-git clone https://git.dirtydishes.dev/dirtydishes/osier.git
+git clone https://github.com/dirtydishes/osier.git
 cd osier
 ```
 
@@ -211,7 +211,7 @@ accept the risk of a freeze with no tested exit.
 Never run `fastboot boot` in a fastboot mode reached after a failed boot: in tests, the phone
 reached fastboot by itself, most likely after a failed boot, `fastboot boot` there failed with
 `Booting FAILED (usb_read failed ...)`, and the phone went on to LineageOS. The cause is unknown
-(issue #20). `fastboot boot` in a fastboot reached from power-off with the keys is untested; avoid
+(issue #10). `fastboot boot` in a fastboot reached from power-off with the keys is untested; avoid
 it there too, as a precaution. Flashing works in either kind of fastboot.
 
 From LineageOS, enter fastboot and confirm the current slot and unlocked state.
@@ -241,7 +241,7 @@ On success, fastboot prints `Booting OKAY` and the menu appears. When finished, 
 or type `poweroff` in Linux. With USB connected, the test phone returned to fastboot on its own
 after about five seconds. If neither fastboot nor Android returns, stop and
 [ask for help](#report-a-test). The three-key hold from power-off is untested on the trial slot.
-A short hold can start the active slot instead of staying in fastboot (issue #19).
+A short hold can start the active slot instead of staying in fastboot.
 
 ### Undo the trial
 
@@ -380,7 +380,7 @@ The LineageOS startup and power-on results below apply to an installed image.
 - **Back**: returns to the first page.
 - **Enable serial console gadget**: turns on a serial console over USB. It waits up to 20 seconds
   for a computer on USB, then says whether one answered. On success the Tools page comes back at
-  once, so the "Enabled" line only flashes by (issue #12).
+  once, so the "Enabled" line only flashes by (issue #4).
 - **U-Boot shell (serial console)**: opens U-Boot's command prompt on that USB console. It only
   works after the serial console started; otherwise it says so and returns. The prompt returns to
   the menu after 60 seconds without a command (`setenv bootretry -1` at the prompt keeps it open).
@@ -413,8 +413,8 @@ This is a look-around shell, not a full Linux system:
 - It has no storage drivers, so it sees none of the phone's disks.
 - Its tools only read; it has no `mount`, `dd`, or disk tools, and it cannot load drivers.
 - It has no Wi-Fi, touch, battery, or charging drivers.
-- The CPUs stay at the speed the bootloader set (issue #24).
-- The screen may go dark (see [Troubleshooting](#troubleshooting), issue #29).
+- The CPUs stay at the speed the bootloader set (issue #14).
+- The screen may go dark (see [Troubleshooting](#troubleshooting), issue #19).
 
 ### Returning to LineageOS
 
@@ -457,10 +457,10 @@ from LineageOS (under test).
 1. In osier, pick **Power off**. The phone stays off.
 2. Hold Power, Volume Up, and Volume Down together for about 15 seconds, even while the screen stays
    black. Then let go of all three. Fastboot mode appears.
-3. Shorter holds showed fastboot for about a second and then started LineageOS (issue #19). If
+3. Shorter holds showed fastboot for about a second and then started LineageOS. If
    LineageOS starts, switch off from its power menu and hold longer. If osier opens again, pick
    Power off and hold longer.
-4. **Warning:** In this fastboot, only flash and reboot. Never run `fastboot boot` here (issue #20).
+4. **Warning:** In this fastboot, only flash and reboot. Never run `fastboot boot` here (issue #10).
 5. **Warning: read this before you flash.** A recovery job is likely waiting in `misc`. Once
    LineageOS's recovery is back, the phone starts it at the restart after the flash, and it runs
    that job. If the job is a factory reset, it erases the phone's data then.
@@ -483,7 +483,7 @@ with the trial slot active and its `dtbo` missing is untested. If fastboot or An
 **After installation**, Power and Volume Up together reset a frozen U-Boot. This key combination
 is untested in the Linux shell. Use the USB terminal for Linux.
 
-### The Linux shell's screen went dark (issue #29)
+### The Linux shell's screen went dark (issue #19)
 
 This happened once during a trial. The USB shell kept working. The cause is unknown.
 
@@ -498,9 +498,9 @@ including its `recovery`, and switches to it. Osier then sits unused in the old 
 update installs to that old slot again and overwrites osier.
 
 To keep osier, back up the new active slot's `recovery` and install osier into it after each update.
-Keeping osier across updates automatically is planned (issue #27).
+Keeping osier across updates automatically is planned (issue #17).
 
-### "Enable serial console gadget" says the console is on after you pulled the cable (issue #11)
+### "Enable serial console gadget" says the console is on after you pulled the cable (issue #3)
 
 Read from U-Boot's source, not yet seen on a phone: after the cable is pulled, the entry still says
 the console is on, and **U-Boot shell** then opens a prompt with no computer attached. The prompt
@@ -532,11 +532,8 @@ The menu keeps answering the keys, and the console comes back when you plug the 
 
 ## Contributing
 
-The [project forge][forge] hosts development and the [original issues][issues] linked in this
-guide. If you don't have a forge account, use [GitHub Issues][reports] on the
-[GitHub mirror][mirror] for questions, bugs and proposals. The forge doesn't offer public
-sign-up. When referring to a forge issue on GitHub, paste its full link so the number points
-to the right place.
+Osier lives on [GitHub][repo]. [Open an issue][issues] to report a bug or suggest a change.
+For code and documentation, send a [pull request][pulls] against `main`.
 
 **No phone required.** [Build the images](#building-the-image), check the hashes and report
 anything you had to work out for yourself. A guide fix that saves the next person a guess
@@ -548,31 +545,29 @@ makes a good first contribution.
 show which files must change together.
 
 **Already tried osier?** [Report what happened](#report-a-test). If the screen went dark,
-[issue #29][screen] tracks that problem. Say whether the USB shell still answered.
+[issue #19][screen] tracks that problem. Say whether the USB shell still answered.
 
 **Sending a patch**
 
-1. Fork [the mirror][mirror] or, if you have a forge account, [the main repository][forge].
-   Create a branch for your change.
+1. Fork [osier][repo] on GitHub and create a branch for your change.
 2. [Build and check the images](#building-the-image). Update this guide if the phone behaves
    differently. For a port, start with [device profiles](docs/build.md#devices). For kernel
    or U-Boot patches, read the [upstream policy](docs/upstream.md) first.
-3. On GitHub, open an [issue][reports] with a link to the commit in your fork. On the project
-   forge, open a pull request against `main`. Choose one route. Describe the change, what you
-   verified and what remains untested. Keep logs, dumps and device identifiers private.
+3. Push the branch to your fork and open a pull request against `dirtydishes/osier:main`.
+   Describe the change, what you verified and what remains untested. Keep logs, dumps and
+   device identifiers private.
 
-[forge]: https://git.dirtydishes.dev/dirtydishes/osier
-[issues]: https://git.dirtydishes.dev/dirtydishes/osier/issues
-[mirror]: https://github.com/dirtydishes/osier
-[reports]: https://github.com/dirtydishes/osier/issues
+[repo]: https://github.com/dirtydishes/osier
+[issues]: https://github.com/dirtydishes/osier/issues
+[pulls]: https://github.com/dirtydishes/osier/pulls
 [menu]: build/u-boot/osier-phone.env
-[console]: https://git.dirtydishes.dev/dirtydishes/osier/issues/12
-[screen]: https://git.dirtydishes.dev/dirtydishes/osier/issues/29
+[console]: https://github.com/dirtydishes/osier/issues/4
+[screen]: https://github.com/dirtydishes/osier/issues/19
 
 ## Report a test
 
-If you already ran osier, copy this form into [GitHub Issues][reports] or the
-[project tracker][issues]. Keep logs, dumps, backups, serial numbers and IMEIs private.
+If you already ran osier, copy this form into a [GitHub issue][issues]. Keep logs, dumps,
+backups, serial numbers and IMEIs private.
 
 ```text
 - Phone model code
@@ -590,7 +585,7 @@ If you already ran osier, copy this form into [GitHub Issues][reports] or the
   the Linux shell, patches and upstream work, and the publishing plan.
 - [`devices/oneplus-kebab/README.md`](devices/oneplus-kebab/README.md): the OnePlus 8T's facts,
   including its device-tree ids, patches, recovery overlays, key combinations, and behavior.
-- Issues on the project's forge: the issue numbers cited above.
+- [GitHub Issues][issues] tracks bugs, device tests and design decisions.
 
 The repo holds:
 

@@ -1,25 +1,20 @@
 # Publishing
 
-[Issue #28](https://git.dirtydishes.dev/dirtydishes/osier/issues/28) tracks the first public
-preview. The first step is to share the source for the experimental OnePlus 8T menu. The
-[guide](../README.md) covers the tested model, backups, trial, installation, removal and
+[GitHub](https://github.com/dirtydishes/osier) hosts the source, issues and pull requests.
+[Issue #18](https://github.com/dirtydishes/osier/issues/18) tracks the first public preview.
+The [guide](../README.md) covers the OnePlus 8T, backups, trial, installation, removal and
 [test reports](../README.md#report-a-test). See the [licence](../README.md#licence) for terms.
 
-The GitHub account `osier` belongs to someone else. The mirror uses `dirtydishes/osier`.
+## Source preview
 
-## Before opening the source
-
-- Finish the name check below. A custom domain is optional.
-- Check what each forge will expose, including every branch, tag and commit, author addresses,
-  issues, pull requests, comments and attachments. Keep personal data and phone backups private.
-- Confirm that both repositories open on `main` at the same commit. Run the
-  [build and checksum checks](build.md) on that revision and compare the results with the
-  tested build. Recheck the guide against the [phone tests](milestones.md).
-- Get the maintainer's approval before changing visibility on either forge. Keep the primary
-  repository and the GitHub mirror private until then. After approval and publication, verify
-  that a signed-out reader can find the guide and clone the right branch. Follow the
-  [contribution steps](../README.md#contributing) without a forge account. Check that GitHub
-  Issues on the mirror accepts reports and links to patches without posting a test issue.
+- Check the [name search](#name-check) and record any gaps. A custom domain is optional.
+- Review all branches, tags, commits, author addresses, discussions and attachments before
+  publication. Keep personal data and phone backups private.
+- Run the [build and checksum checks](build.md) and compare the results with the tested build.
+  Check the guide against the [phone tests](milestones.md).
+- Get the maintainer's approval before publishing. Verify a signed-out reader can read the
+  guide, clone `main` and open the issue links. Check that GitHub Issues and pull requests
+  are available as described in [Contributing](../README.md#contributing).
 
 ## Later releases
 

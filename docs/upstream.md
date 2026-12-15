@@ -34,10 +34,13 @@ kind of work belongs, how osier carries a patch meanwhile, and how one is sent.
 
 ## Sending upstream
 
-Each send waits for Kell's go-ahead, and its outcome is linked from its issue. Open issues: #15
-(SPMI byte count, U-Boot 0002, with #6's wording fixes first), #16 (PM8150 GPIO, U-Boot 0001,
-untested alone), #17 (USB serial disconnect, U-Boot 0004 and 0005) and #18 (USB serial host wait,
-U-Boot 0003).
+Get the maintainer's approval before each send and link the outcome from its GitHub issue.
+
+- [SPMI byte count](https://github.com/dirtydishes/osier/issues/6) (0002) needs the
+  [wording fixes](https://github.com/dirtydishes/osier/issues/1) first.
+- [PM8150 GPIO](https://github.com/dirtydishes/osier/issues/7) (0001) remains untested alone.
+- [USB serial disconnect](https://github.com/dirtydishes/osier/issues/8) covers 0004 and 0005.
+- [USB serial host wait](https://github.com/dirtydishes/osier/issues/9) covers 0003.
 
 **AI disclosure.** Linux accepts AI-assisted patches with disclosure and the submitter's own
 `Signed-off-by`. U-Boot's `process.rst` and `sending_patches.rst` say nothing on AI (checked

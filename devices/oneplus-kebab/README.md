@@ -35,7 +35,7 @@ source. 0003 to 0005 fix U-Boot's USB serial console.
   and `<0x10008 0>` was back in fastboot about 10 seconds later; with `dtbo` erased both ran. So ABL
   does not need `0x10008`; osier keeps it so its ids match LineageOS's entries. Qualcomm's ABL
   source shows the stock-`dtbo` runs failed at the overlay step, before any handover to U-Boot;
-  patch 0003's message still reads it as a handover (#13).
+  patch 0003's message still reads it as a handover (#5).
 - **`oplus,dtsi_no` and `oplus,pcb_range`.** OnePlus's ABL refused the recovery overlays while
   osier's device tree lacked them, and merged them once it had them (2026-12-07). Qualcomm's ABL
   reads neither property, so OnePlus's must.
@@ -73,12 +73,12 @@ overlay library refuses them ("Couldn't find 'clock_rpmh' symbol").
 - **`fastboot boot` takes the warm route.** Boot from memory only in a fastboot reached with `adb
   reboot bootloader` from running LineageOS. In a fastboot reached, most likely, after a failed boot
   of the other slot, `fastboot boot` failed twice with "Booting FAILED (usb_read failed with status
-  e00002ed)"; why is open (#20). Flashing works in either. ABL merges the active slot's `dtbo` into
+  e00002ed)"; why is open (#10). Flashing works in either. ABL merges the active slot's `dtbo` into
   an image booted from memory, so the boot image runs only with the other slot active and its `dtbo`
   erased, both undone after.
 - **Fastboot without Android.** From power-off, hold Power, Volume Up and Volume Down together for
   about 15 seconds, even while the screen stays black, then let go of all three. Shorter holds
-  showed fastboot for about a second, then LineageOS started (#19). In that fastboot, flash and
+  showed fastboot for about a second, then LineageOS started. In that fastboot, flash and
   reboot only.
 - **A frozen screen.** With osier in recovery, holding Power and Volume Up together reset the
   phone at U-Boot's prompt and at a frozen menu. LineageOS started. Power alone and Power with
@@ -90,19 +90,19 @@ overlay library refuses them ("Couldn't find 'clock_rpmh' symbol").
   every time (from U-Boot and from Linux).
 - **The Linux shell's screen** went dark once, a moment after it started from the boot image; from
   recovery it stayed lit. The panel is a Samsung AMB655X in command mode, which shows only frames
-  the display controller pushes, so the controller's refresh is the lead (#29). CPU frequency
-  scaling waits on interconnect paths (#24).
+  the display controller pushes, so the controller's refresh is the lead (#19). CPU frequency
+  scaling waits on interconnect paths (#14).
 
 ## LineageOS and `recovery`
 
 - **Updates** (expected, not yet seen). A LineageOS update installs to the other slot, its
   `recovery` included, and switches to it: recovery then opens LineageOS's own, and osier sits
   unused in the old slot. The update after that installs to the old slot again and overwrites osier.
-  Keeping osier across updates is #27.
+  Keeping osier across updates is #17.
 - **The `misc` trap.** A factory reset from Settings, `adb reboot sideload` or an update through
   recovery writes `boot-recovery` into `misc`, and so does `fastboot reboot-recovery` on this ABL
   (Qualcomm's source), as may a restart to recovery from LineageOS when `misc`'s command field is
   empty (above). ABL then starts recovery at every power-on while that message stands, and only
   Android's recovery clears it; osier writes no storage, so it can't. The way out: Power off in
   osier, the 15-second hold into fastboot, and LineageOS's recovery flashed back, which then runs
-  the pending job, a factory reset included (#10).
+  the pending job, a factory reset included (#2).

@@ -22,7 +22,7 @@
    from there. 0002 sends one byte. Boot images from memory after `adb reboot bootloader`: in the
    2026-12-07 runs, `fastboot boot` failed twice in a fastboot the phone reached by itself after a
    `poweroff` with slot `_b` active, most likely after a failed boot of `_b` (no keys were pressed),
-   and the phone fell back to LineageOS on its usual slot, `_a` (#20).
+   and the phone fell back to LineageOS on its usual slot, `_a` (#10).
 2. **The menu boots Linux and LineageOS on the 8T.** Scope of the first source
    preview. The plan puts osier in the active slot's `recovery` partition. A normal power-on starts
    Android. The bootloader's Recovery mode opens the menu. Early U-Boot tests required erasing
@@ -58,7 +58,7 @@
    the recovery design the "LineageOS" entry is a restart, and it started LineageOS; osier starting
    LineageOS itself is a later goal. Since 2026-12-08 the reference phone keeps osier, built at
    `7e298e6`, in `recovery_a`. Once, the Linux shell's screen went dark a moment after it started
-   (#29).
+   (#19).
 3. **The layout and installer**: three or more OSes on one phone.
 4. **A second Android ROM** with its own data partition, by editing that ROM's `fstab`.
 5. **More phones**: the OnePlus 8 and 8 Pro first, tested by their owners.
