@@ -187,23 +187,32 @@ about 15 seconds, then release all three.
 Do this even if the boot failed or Android started on its own. If Android is running, use
 `adb reboot bootloader` to get back to fastboot. Don't retry `fastboot boot` here.
 
-If you erased `dtbo_b` or the erase may have started, check the hash of `dtbo_b.img` against
-the one you saved before the trial. Stop if they differ. From the backup folder, restore it and
-check that the flash succeeded before continuing.
+If the erase never started, skip the flash below and go straight to the slot check. Otherwise,
+from the backup folder, compare the hash of `dtbo_b.img` with the one you saved before the trial.
+
+- **If the backup is missing or the hash differs**, skip the flash. Never flash an unverified
+  file. Continue to the slot check even though the trial slot still needs repair.
+- If the hash matches, restore the trial slot's overlay. If the flash fails, continue to the
+  slot check with the repair incomplete.
 
 ```sh
 fastboot flash dtbo_b dtbo_b.img
 ```
 
-Select the original LineageOS slot and check it.
+**Slot check.** Select the original LineageOS slot, even if you could not restore the overlay.
 
 ```sh
 fastboot --set-active=a
 fastboot getvar current-slot
 ```
 
-Only run `fastboot reboot` once the original slot is active (`a` here) and you have undone any
-erase. Switching back does not clear an unbootable flag on the trial slot.
+If the switch fails or you cannot confirm the original slot (`a` here), do not reboot. Stop
+and seek help. Otherwise, use `fastboot reboot` to start LineageOS.
+
+**Incomplete repair.** Starting the original slot with the other slot's overlay missing is an
+untested fallback. The original slot has its own intact `dtbo`. Keep the trial slot inactive.
+Before another trial or a system update, recover the verified backup and complete the restore.
+Switching back does not clear an unbootable flag on the trial slot.
 
 ## Installing osier
 
