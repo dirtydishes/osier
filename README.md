@@ -1,7 +1,12 @@
 # Osier
 
-Osier builds U-Boot images that give Snapdragon phones a boot menu. You pick an OS with the phone's
-keys. No prebuilt images or releases exist yet, so you build the image yourself.
+Osier is an **experimental boot menu for the OnePlus 8T**. It uses U-Boot and the phone's keys.
+Build it from source. There are no prebuilt images or releases yet.
+
+**Read this first.** Even the optional trial erases a partition. Installation replaces LineageOS
+recovery. Read [how to get back](#removing-osier) and
+[what to avoid](#limits-while-osier-is-installed) before writing anything. Keep your backups off
+the phone.
 
 ## What osier does today
 
@@ -14,9 +19,11 @@ instead. The phone's own bootloader (ABL) still runs first, and fastboot stays a
 
 ### Supported hardware
 
-- **Supported:** OnePlus 8T (codename `kebab`) only, for now.
-- **Tested:** One model, the KB2005. Other OnePlus 8T models are untested.
-- **Planned, not built:** OnePlus 8 and OnePlus 8 Pro.
+| Phone | Status |
+|---|---|
+| OnePlus 8T (`kebab`), KB2005 | Tested on one phone with LineageOS 24.0, nightly 2026-12-04 |
+| Other OnePlus 8T models | Untested |
+| OnePlus 8 and 8 Pro | Planned. No builds yet |
 
 ## Before you start
 
@@ -48,7 +55,7 @@ Back up these partitions before you write anything to the phone, and keep the ba
    how you remove osier later. Magisk asks on the phone to grant root to the shell; allow it.
 
    ```sh
-   adb exec-out "su -c 'dd if=/dev/block/by-name/recovery_a bs=4194304 2>/dev/null'" > recovery_a.img
+   adb exec-out "su -c 'dd if=/dev/block/by-name/recovery_a bs=4194304 2>/dev/null'" >recovery_a.img
    ```
 
 3. Compare the backup with the partition. Both commands print a SHA-256 hash; they must match:
@@ -124,15 +131,19 @@ ABL merges the active slot's `dtbo` partition into any image it boots from memor
 `dtbo` stops osier from starting. The trial switches to the other slot and erases that slot's
 `dtbo`.
 
-Installing osier writes one partition and is undone with one command, so this trial is optional.
+Skip the trial unless you know the other slot has no working system. A previous LineageOS build
+may still live there after an update. In tests the other slot held nothing bootable.
+A trial can leave that slot marked unbootable.
 
-Before you start, back up the other slot's `dtbo`. The steps below assume LineageOS runs from `_a`;
-swap the letters if it runs from `_b`.
+Back up the other slot's `dtbo` [as above](#back-up-the-phone) and check its hash against the
+partition now. These steps assume LineageOS runs from `_a`. Swap the letters if it runs from `_b`.
+Read [how to undo the trial](#undo-the-trial) first. Run one command at a time and check the
+result before continuing.
 
-**Warning:** Skip the trial if your other slot holds a working system, such as the LineageOS build
-from before your last update. The trial was tested only on a phone whose other slot held nothing
-bootable. With a system there, what Power off does is untested, and the trial can leave that slot
-marked unbootable.
+**During the trial, exit only with Power off or the Linux shell's `poweroff` over USB.** The menu
+starts on **LineageOS**. Move the highlight before pressing Power. That entry and `reboot` would
+restart into the trial slot with no `dtbo`, an untested path. If you can't use a USB serial
+terminal, stay out of the Linux shell. The keys can't exit it.
 
 **Warning:** Use the warm route into fastboot (`adb reboot bootloader` from running LineageOS).
 Never run `fastboot boot` in a fastboot mode reached after a failed boot: in tests, the phone
@@ -141,58 +152,90 @@ reached fastboot by itself, most likely after a failed boot, `fastboot boot` the
 (issue #20). `fastboot boot` in a fastboot reached from power-off with the keys is untested; avoid
 it there too, as a precaution. Flashing works in either kind of fastboot.
 
-1. Reboot to fastboot, switch slots, erase the inactive slot's `dtbo`, and boot the non-recovery
-   image:
+From LineageOS, enter fastboot and confirm the current slot and unlocked state.
 
-   ```sh
-   adb reboot bootloader
-   fastboot getvar current-slot          # must print: current-slot: a
-   fastboot getvar unlocked              # must print: unlocked: yes
-   fastboot --set-active=b
-   fastboot erase dtbo_b
-   fastboot boot out/oneplus-kebab/u-boot-oneplus-kebab.img
-   ```
+```sh
+adb reboot bootloader
+fastboot getvar current-slot          # must print current-slot: a in this example
+fastboot getvar unlocked              # must print unlocked: yes
+```
 
-   Use `u-boot-oneplus-kebab.img` here, not the recovery image. Fastboot prints `Booting OKAY` and
-   osier's menu appears on the screen.
+Stop if either check fails. Switch to the trial slot, erase its `dtbo` and boot the image from
+memory. Use the image without `-recovery`.
 
-   **Warning:** During the trial, leave osier only by **Power off** in the menu or `poweroff` in the
-   Linux shell. The **LineageOS** entry and `reboot` restart the phone into slot `_b`, which now has
-   no `dtbo`; that path is untested. The highlight starts on **LineageOS**, so move it before you
-   press Power.
+```sh
+fastboot --set-active=b
+fastboot getvar current-slot
+```
 
-2. When you are done, pick **Power off** in the menu (or type `poweroff` in the Linux shell). In
-   tests, with slot `_b` active, the phone came back in fastboot mode by itself about 5 seconds
-   later, with no key pressed. If it does not, hold Power, Volume Up, and Volume Down (see
-   [Troubleshooting](#troubleshooting)).
+Continue only if the trial slot is active (`b` here). If the switch, erase or boot fails,
+[undo the trial](#undo-the-trial). Run the boot command only after the erase succeeds.
 
-3. Undo both changes in that fastboot:
+```sh
+fastboot erase dtbo_b && fastboot boot out/oneplus-kebab/u-boot-oneplus-kebab.img
+```
 
-   ```sh
-   fastboot flash dtbo_b dtbo_b.img     # check its hash first
-   fastboot --set-active=a
-   fastboot getvar current-slot         # must print: current-slot: a
-   fastboot reboot
-   ```
+On success, fastboot prints `Booting OKAY` and the menu appears. When finished, pick **Power off**
+or type `poweroff` in Linux. With USB connected, the test phone returned to fastboot on its own
+after about five seconds. If the phone stays off, hold Power and both volume keys together for
+about 15 seconds, then release all three.
 
-   Use the `dtbo_b.img` backup you made earlier.
+### Undo the trial
 
-   **Warning:** Do not skip the undo. Otherwise the next start tries the other slot, which has no
-   `dtbo` now.
+Do this even if the boot failed or Android started on its own. If Android is running, use
+`adb reboot bootloader` to get back to fastboot. Don't retry `fastboot boot` here.
 
-After the trial, slot `_b` may show as unbootable. Switching back to `_a` does not change that.
+If you erased `dtbo_b` or the erase may have started, check the hash of `dtbo_b.img` against
+the one you saved before the trial. Stop if they differ. Restore that backup in fastboot and
+check that the flash succeeded before continuing.
+
+```sh
+fastboot flash dtbo_b dtbo_b.img
+```
+
+Select the original LineageOS slot and check it.
+
+```sh
+fastboot --set-active=a
+fastboot getvar current-slot
+```
+
+Only run `fastboot reboot` once the original slot is active (`a` here) and you have undone any
+erase. Switching back does not clear an unbootable flag on the trial slot.
 
 ## Installing osier
 
 Osier goes into the active slot's `recovery` partition. Make sure you backed up `recovery_a` first.
 
+### Limits while osier is installed
+
+**Warning:** Do not run a factory reset from Settings, `adb reboot sideload`, or any update that
+goes through recovery. Android hands those jobs to recovery by writing a `boot-recovery` message
+into the `misc` partition. Only LineageOS's own recovery clears that message, so the phone would
+open osier at every power-on and LineageOS could not start. Remove osier first if you need any of
+these. If you are already in that state, see [Troubleshooting](#troubleshooting).
+
+**Warning:** Do not use `fastboot reboot-recovery` to open osier. Qualcomm's bootloader source shows
+that this command writes the same `boot-recovery` message into `misc`, with the same result. Use the
+bootloader menu's **Recovery mode** instead ([Opening the menu](#opening-the-menu)).
+
+LineageOS's normal updates do not use recovery, but they do move osier aside (see
+[Troubleshooting](#troubleshooting)).
+
+### Flash the recovery image
+
 From running LineageOS:
 
 ```sh
 adb reboot bootloader
-fastboot getvar current-slot          # prints a or b; use that letter below
-fastboot flash recovery_a out/oneplus-kebab/u-boot-oneplus-kebab-recovery.img
-fastboot reboot
+fastboot getvar current-slot
+```
+
+Stop unless this is the slot you just backed up. Use its letter below (`a` in this example).
+Run `fastboot reboot` only if the flash succeeds.
+
+```sh
+fastboot flash recovery_a out/oneplus-kebab/u-boot-oneplus-kebab-recovery.img && fastboot reboot
 ```
 
 LineageOS starts as usual because a normal start never reads `recovery`.
@@ -214,24 +257,11 @@ adb shell su -c 'head -c <length> /dev/block/by-name/recovery_a | sha256sum'
 
 The output must match the recovery image's line in `SHA256SUMS`.
 
-### Limits while osier is installed
-
-**Warning:** Do not run a factory reset from Settings, `adb reboot sideload`, or any update that
-goes through recovery. Android hands those jobs to recovery by writing a `boot-recovery` message
-into the `misc` partition. Only LineageOS's own recovery clears that message, so the phone would
-open osier at every power-on and LineageOS could not start. Remove osier first if you need any of
-these. If you are already in that state, see [Troubleshooting](#troubleshooting).
-
-**Warning:** Do not use `fastboot reboot-recovery` to open osier. Qualcomm's bootloader source shows
-that this command writes the same `boot-recovery` message into `misc`, with the same result. Use the
-bootloader menu's **Recovery mode** instead ([Opening the menu](#opening-the-menu)).
-
-LineageOS's normal updates do not use recovery, but they do move osier aside (see
-[Troubleshooting](#troubleshooting)).
-
 ## Using osier
 
 ### Opening the menu
+
+These steps assume you installed osier and finished any trial.
 
 1. From a computer, with LineageOS running:
 
@@ -254,13 +284,15 @@ Until that is settled, use the bootloader menu.
 
 - **Volume Up** and **Volume Down** move the highlight.
 - **Power** picks the highlighted entry.
-- The highlight starts on the first entry, **LineageOS**. Pressing Power at once restarts the phone.
+- The highlight starts on **LineageOS**. During a trial, move it before pressing Power.
 - Every entry that returns shows the menu again. Nothing in the menu picks by itself.
 
 ### First page
 
-- **LineageOS**: restarts the phone. LineageOS starts (tested with osier opened by Restart… →
-  Recovery).
+**During a trial**, skip **LineageOS**. Pick **Power off** and [undo the trial](#undo-the-trial).
+The LineageOS startup and power-on results below apply to an installed image.
+
+- **LineageOS** restarts the phone. It started LineageOS after Restart… → Recovery in tests.
 - **Linux shell**: starts the Linux kernel packed in the image.
 - **Power off**: switches the phone off. With LineageOS's slot active, it stays off until you press
   Power, and Power then starts LineageOS (tested).
@@ -294,8 +326,11 @@ device:
 Open that device with a serial terminal program. No extra driver is needed. (The project tested it
 with its own small script and names no specific terminal program.)
 
-The phone's keys cannot type in the shell, and no key leaves it. Leave the shell by typing `reboot`
-(LineageOS starts; tested with osier opened by Restart… → Recovery) or `poweroff`.
+The keys cannot type in the shell or exit it. Use the USB terminal.
+
+- **During a trial**, type `poweroff` only, then [undo the trial](#undo-the-trial).
+- **After installation**, type `poweroff` or `reboot`. The latter started LineageOS in tests
+  after opening osier through Restart… → Recovery.
 
 This is a look-around shell, not a full Linux system:
 
@@ -307,7 +342,8 @@ This is a look-around shell, not a full Linux system:
 
 ### Returning to LineageOS
 
-Pick **LineageOS** in the menu, or pick **Power off** and then press Power.
+- **During a trial**, pick **Power off** or type `poweroff`, then [undo the trial](#undo-the-trial).
+- **After installation**, pick **LineageOS**, or pick **Power off** and then press Power.
 
 ## Removing osier
 
@@ -358,15 +394,19 @@ from LineageOS (under test).
 
 ### The screen froze in osier's menu or at U-Boot's prompt
 
-Hold Power and Volume Up together. The phone resets and LineageOS starts (seen twice in U-Boot).
-Power alone and Power with Volume Down did nothing seen. Under the Linux shell, this reset is
-untested; use `reboot` over USB there.
+**During a trial**, use **Power off** if the menu responds. If U-Boot stays frozen, hold Power
+and Volume Up together to reset it. [Undo the trial](#undo-the-trial) even if LineageOS starts.
+
+**After installation**, Power and Volume Up together reset a frozen U-Boot. This key combination
+is untested in the Linux shell. Use the USB terminal for Linux.
 
 ### The Linux shell's screen went dark (issue #29)
 
-This was seen once, a moment after the shell started from the `fastboot boot` image. Started from
-recovery, the screen stayed lit. Only the display stops: the USB shell keeps working, so type
-`reboot` or `poweroff` there. The cause is not yet known.
+This happened once during a trial. The USB shell kept working. The cause is unknown.
+
+- **During the trial**, type `poweroff` over USB, then [undo the trial](#undo-the-trial).
+  Do not use `reboot`.
+- **After installation**, use `poweroff` or `reboot` over USB.
 
 ### After a LineageOS update, Recovery mode opens LineageOS's recovery
 
@@ -406,6 +446,22 @@ The menu keeps answering the keys, and the console comes back when you plug the 
 - The build checks U-Boot's config and menu, the Linux config, and the shell's contents, and fails
   if these safety settings are missing from the image.
 - Installing and removing osier are writes you make yourself, with fastboot.
+
+## Report a test
+
+If you already ran osier, copy this form into an issue on the
+[project tracker](https://git.dirtydishes.dev/dirtydishes/osier/issues). Keep logs, dumps,
+backups, serial numbers and IMEIs private.
+
+```text
+- Phone model code
+- OS build
+- Osier commit (git rev-parse HEAD)
+- Route used (boot from memory or recovery)
+- What you expected
+- What happened
+- Did you get back to LineageOS?
+```
 
 ## Where to read more
 
