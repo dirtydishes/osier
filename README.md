@@ -145,7 +145,8 @@ result before continuing.
 **During the trial, exit only with Power off or the Linux shell's `poweroff` over USB.** The menu
 starts on **LineageOS**. Move the highlight before pressing Power. That entry and `reboot` would
 restart into the trial slot with no `dtbo`, an untested path. If you can't use a USB serial
-terminal, stay out of the Linux shell. The keys can't exit it.
+terminal, stay out of the Linux shell. The keys can't exit it. Skip the trial if you can't
+accept the risk of a freeze with no tested exit.
 
 **Warning:** Use the warm route into fastboot (`adb reboot bootloader` from running LineageOS).
 Never run `fastboot boot` in a fastboot mode reached after a failed boot: in tests, the phone
@@ -179,8 +180,9 @@ fastboot erase dtbo_b && fastboot boot out/oneplus-kebab/u-boot-oneplus-kebab.im
 
 On success, fastboot prints `Booting OKAY` and the menu appears. When finished, pick **Power off**
 or type `poweroff` in Linux. With USB connected, the test phone returned to fastboot on its own
-after about five seconds. If the phone stays off, hold Power and both volume keys together for
-about 15 seconds, then release all three.
+after about five seconds. If neither fastboot nor Android returns, stop and seek help. The
+three-key hold from power-off is untested on the trial slot. A short hold can start the active
+slot instead of staying in fastboot (issue #19).
 
 ### Undo the trial
 
@@ -410,8 +412,10 @@ from LineageOS (under test).
 
 ### The screen froze in osier's menu or at U-Boot's prompt
 
-**During a trial**, use **Power off** if the menu responds. If U-Boot stays frozen, hold Power
-and Volume Up together to reset it. [Undo the trial](#undo-the-trial) even if LineageOS starts.
+**During a trial**, use **Power off** if the menu responds. If U-Boot stays frozen, stop and
+seek help. There is no tested way out of a frozen trial. A key reset with the trial slot active
+and its `dtbo` missing is untested. If fastboot or Android returns on its own,
+[undo the trial](#undo-the-trial).
 
 **After installation**, Power and Volume Up together reset a frozen U-Boot. This key combination
 is untested in the Linux shell. Use the USB terminal for Linux.
