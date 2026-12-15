@@ -35,10 +35,14 @@ Nothing in the menu picks by itself, times out into an OS or remembers a choice:
 mean writing to the phone. The pages live in U-Boot's environment in memory only
 (`build/u-boot/osier-phone.env`).
 
-The Linux shell, once picked, has no key that leaves it: type `poweroff` or `reboot` over USB, or
-reset the phone with Power and Volume Up held together. That reset has been seen twice in U-Boot, on
-a KB2005 on 2026-12-07: at U-Boot's prompt, where Power alone and Power with Volume Down did nothing
-seen, and at a frozen menu. Under Linux it is untested.
+No key exits the Linux shell. During a trial, type `poweroff` over USB and
+[undo the trial](../README.md#undo-the-trial). Avoid both `reboot` and the **LineageOS** menu
+entry until the trial is over. Both restart the phone with the trial slot active and its `dtbo`
+missing. After installation you can use `poweroff` or `reboot` over USB.
+
+On a KB2005 on 2026-12-07, holding Power and Volume Up together reset U-Boot twice, once at
+the prompt and once at a frozen menu. Power alone and Power with Volume Down had no visible
+effect at the prompt. The reset remains untested under Linux.
 
 Commands typed at U-Boot's serial console can still write, as they can in any U-Boot. Only someone
 with the phone plugged into a computer can reach that console, and with the bootloader unlocked

@@ -40,7 +40,9 @@ You need all of the following:
 
 ### Back up the phone
 
-Back up these partitions before you write anything to the phone, and keep the backups off the phone.
+Save your personal data separately. The partition backups below do not include it. Use a fresh
+folder outside the repo for each backup. The commands overwrite files of the same name. Keep
+the backups off the phone and use the matching files from that folder when you restore.
 
 1. Find the active slot:
 
@@ -49,7 +51,7 @@ Back up these partitions before you write anything to the phone, and keep the ba
    ```
 
    This prints `_a` or `_b`. The commands in this guide use `_a` as the example; use your own slot's
-   letter everywhere.
+   letter for the active slot and the opposite letter for the other slot throughout.
 
 2. Back up the active slot's `recovery` partition. Installing osier overwrites it, and this copy is
    how you remove osier later. Magisk asks on the phone to grant root to the shell; allow it.
@@ -61,7 +63,7 @@ Back up these partitions before you write anything to the phone, and keep the ba
 3. Compare the backup with the partition. Both commands print a SHA-256 hash; they must match:
 
    ```sh
-   adb shell su -c 'sha256sum /dev/block/by-name/recovery_a'
+   adb shell "su -c 'sha256sum /dev/block/by-name/recovery_a'"
    shasum -a 256 recovery_a.img      # macOS; on Linux: sha256sum recovery_a.img
    ```
 
@@ -82,7 +84,7 @@ Back up these partitions before you write anything to the phone, and keep the ba
 
 ## Building the image
 
-There are no releases yet. Build the image from the repository:
+Return to the root of the osier repository to build the image.
 
 ```sh
 ./build.sh oneplus-kebab
@@ -186,7 +188,7 @@ Do this even if the boot failed or Android started on its own. If Android is run
 `adb reboot bootloader` to get back to fastboot. Don't retry `fastboot boot` here.
 
 If you erased `dtbo_b` or the erase may have started, check the hash of `dtbo_b.img` against
-the one you saved before the trial. Stop if they differ. Restore that backup in fastboot and
+the one you saved before the trial. Stop if they differ. From the backup folder, restore it and
 check that the flash succeeded before continuing.
 
 ```sh
@@ -224,7 +226,7 @@ LineageOS's normal updates do not use recovery, but they do move osier aside (se
 
 ### Flash the recovery image
 
-From running LineageOS:
+Start with LineageOS running and your terminal at the root of the osier repository.
 
 ```sh
 adb reboot bootloader
@@ -249,10 +251,10 @@ in bytes:
 wc -c < out/oneplus-kebab/u-boot-oneplus-kebab-recovery.img
 ```
 
-Then hash that many bytes from the partition:
+Replace `<length>` with that number and hash that many bytes from the partition.
 
 ```sh
-adb shell su -c 'head -c <length> /dev/block/by-name/recovery_a | sha256sum'
+adb shell "su -c 'head -c <length> /dev/block/by-name/recovery_a | sha256sum'"
 ```
 
 The output must match the recovery image's line in `SHA256SUMS`.
@@ -354,13 +356,18 @@ writes over osier. If you installed osier again after an update, flash the backu
 `recovery`, taken just before that install.
 
 Otherwise, flash the `recovery` backup you took from the active slot before you installed osier back
-to that slot. First check the backup file's hash against the one you wrote down. Then:
+to that slot. In the backup folder, check the file's hash against the one you wrote down. Stop
+if it differs. Check which slot is active before flashing.
 
 ```sh
 adb reboot bootloader
-fastboot getvar current-slot          # use that letter below
-fastboot flash recovery_a recovery_a.img
-fastboot reboot
+fastboot getvar current-slot
+```
+
+Stop unless the slot matches your backup. Use its letter in both names.
+
+```sh
+fastboot flash recovery_a recovery_a.img && fastboot reboot
 ```
 
 **Recovery mode** then opens LineageOS's recovery again.
@@ -383,13 +390,13 @@ from LineageOS (under test).
 5. **Warning: read this before you flash.** A recovery job is likely waiting in `misc`. Once
    LineageOS's recovery is back, the phone starts it at the restart after the flash, and it runs
    that job. If the job is a factory reset, it erases the phone's data then.
-6. Check the backup file's hash against the one you wrote down, then flash LineageOS's recovery
-   back. The phone is already in fastboot, so start at `getvar`:
+6. Stop unless you are prepared for the pending job to run. In fastboot, check the slot with
+   `fastboot getvar current-slot`. In the backup folder, check that the recovery backup matches
+   that slot and build and that its hash matches your record. Stop if unsure. Use the correct
+   slot letter in both names.
 
    ```sh
-   fastboot getvar current-slot          # use that letter below
-   fastboot flash recovery_a recovery_a.img
-   fastboot reboot
+   fastboot flash recovery_a recovery_a.img && fastboot reboot
    ```
 
 ### The screen froze in osier's menu or at U-Boot's prompt
