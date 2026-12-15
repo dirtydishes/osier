@@ -23,10 +23,11 @@
    2026-12-07 runs, `fastboot boot` failed twice in a fastboot the phone reached by itself after a
    `poweroff` with slot `_b` active, most likely after a failed boot of `_b` (no keys were pressed),
    and the phone fell back to LineageOS on its usual slot, `_a` (#20).
-2. **The menu boots Linux and LineageOS on the 8T.** First public release. The plan puts osier in
-   the active slot's `recovery` partition, so a normal power-on still starts Android and restarting
-   into recovery opens the menu. U-Boot has run only with the `dtbo` partition erased, and LineageOS
-   needs `dtbo_a`, so this needs ABL to merge the recovery image's own `recovery_dtbo` instead.
+2. **The menu boots Linux and LineageOS on the 8T.** Scope of the first source
+   preview. The plan puts osier in the active slot's `recovery` partition. A normal power-on starts
+   Android. The bootloader's Recovery mode opens the menu. Early U-Boot tests required erasing
+   `dtbo`, which LineageOS needs. The recovery design relies on ABL merging the image's own
+   `recovery_dtbo` instead.
    First try, on a KB2005 on 2026-12-07: osier's image repacked with a `recovery_dtbo` of one
    overlay (the device tree's `qcom,msm-id` and `qcom,board-id`, no fragments), flashed to
    `recovery_a`. ABL went straight back to fastboot, both through `fastboot reboot-recovery` and
