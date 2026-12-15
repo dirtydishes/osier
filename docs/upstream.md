@@ -35,6 +35,7 @@ kind of work belongs, how osier carries a patch meanwhile, and how one is sent.
 ## Sending upstream
 
 Get the maintainer's approval before each send and link the outcome from its GitHub issue.
+The patch numbers below refer to U-Boot patches in `build/u-boot/patches/`.
 
 - [SPMI byte count](https://github.com/dirtydishes/osier/issues/6) (0002) needs the
   [wording fixes](https://github.com/dirtydishes/osier/issues/1) first.

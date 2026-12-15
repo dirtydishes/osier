@@ -8,8 +8,8 @@ The [guide](../README.md) covers the OnePlus 8T, backups, trial, installation, r
 ## Source preview
 
 - Check the [name search](#name-check) and record any gaps. A custom domain is optional.
-- Review all branches, tags, commits, author addresses, discussions and attachments before
-  publication. Keep personal data and phone backups private.
+- Review all branches, tags, commits, author addresses, issues, pull requests, comments
+  and attachments before publication. Keep personal data and phone backups private.
 - Run the [build and checksum checks](build.md) and compare the results with the tested build.
   Check the guide against the [phone tests](milestones.md).
 - Get the maintainer's approval before publishing. Verify a signed-out reader can read the
@@ -27,6 +27,8 @@ licences and notices for every included component first.
 (postmarketOS) bans AI-assisted contributions.
 
 ## Name check
+
+The GitHub account `osier` belongs to someone else. The project uses `dirtydishes/osier`.
 
 On 2026-12-15 a [USPTO search](https://tmsearch.uspto.gov/) for the word `OSIER` returned
 12 records. Five had exactly that name. Three of those were live, covering bags and clothing,
