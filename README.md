@@ -424,3 +424,9 @@ build/           what every device's build shares: container, U-Boot config, men
 devices/<name>/  one folder per phone: pinned versions, device-tree patches, recovery overlays
 docs/            the project brief, milestones, design notes, patches and publishing
 ```
+
+## Licence
+
+Osier's own code and documentation use the [GNU General Public License version 2 only](LICENSE)
+(`GPL-2.0-only`). Third-party code and patches keep their original licences and notices. See the
+[patch sources](docs/upstream.md#carrying-a-patch) and [build inputs](docs/build.md#pins).
